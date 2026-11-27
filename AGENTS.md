@@ -29,6 +29,8 @@ The rules are mandatory and take precedence over the tool's built-in habits.
 **X Gallery Mode** is a Tampermonkey/Violentmonkey userscript: a "Gallery" tab on x.com profiles with
 full-size photos and videos, any number of columns, downloads, like counts, duplicate hiding and the
 Popular / Most recent sort orders. No build step and no dependencies: every script is a single file.
+It also supports Home and artist feeds, interactive likes, zoom/pan, post text and quotes,
+keyboard controls and current-page artist checkpoints.
 The repository is published at https://github.com/ImoutoChan/ImoutoXGalleryMode; both userscripts carry
 `@updateURL` / `@downloadURL` pointing at the raw files on `master`, so whatever lands on `master` is what
 userscript managers install and update to.
@@ -68,9 +70,7 @@ userscript managers install and update to.
 ## Checks before finishing
 
 ```
-node --check x-gallery-mode.user.js
-node --check x-gallery-local-check.user.js
-node --test tests/gallery.test.js tests/local-check.test.js
+node scripts/check.cjs
 ```
 
 `node --test tests/` does not work on Node 22 (it looks for a module named `tests`) — pass the files explicitly.
@@ -83,8 +83,9 @@ Cover new pagination, response parsing, layout or hashing behaviour with tests i
 - In an agent session the script body (without the metadata block) can be injected into a profile page;
   without `GM_*` the settings go to `localStorage` and the styles into `<style id="xg-styles">`. Remove
   `#xg-styles` before injecting again and open the gallery with `pushHistory: false`.
-- Sensitive accounts (e.g. `Dottyyidi`) return empty `UserMedia` / `UserPhotoTimeline` — use them to check
-  the fallback to `UserOriginalsTimeline`. The Popular endpoint hits 429 quickly.
+- Some accounts with sensitive media return empty `UserMedia` / `UserPhotoTimeline`; verify the fallback to
+  `UserOriginalsTimeline` with synthetic responses and a permitted browser test. Popular endpoint may hit 429 quickly.
+- Follow `docs/MANUAL_QA.md`; offline tests do not establish live API compatibility.
 - The companion's MutationObserver watches the whole document: never write DOM text unconditionally
   from its `render()` or the observer re-triggers itself forever and the tab freezes.
 
@@ -94,5 +95,8 @@ Cover new pagination, response parsing, layout or hashing behaviour with tests i
   logged-in account, follows and trends. The only screenshots are `docs/gallery-*.jpg` (the gallery overlay
   alone on public artists' profiles, saved as JPEG) and `docs/gallery-tab.png` (a crop of the profile tab
   bar); retake them the same way.
-- Send nothing to third-party services; requests go only to `x.com`, `*.twimg.com` and the companion's
-  local API.
+- Send no unsolicited data to third-party services. Gallery requests use X/Twitter and their media hosts;
+  the optional companion uses its local API. An explicitly clicked IQDB action opens the image URL there.
+  Custom copied-link domains affect clipboard text only.
+- Diagnostics belong in the help dialog. Keep their allowlists and privacy regression tests current;
+  never export account/post values, URLs, session credentials or dynamic dictionary keys.

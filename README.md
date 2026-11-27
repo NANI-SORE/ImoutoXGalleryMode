@@ -1,6 +1,6 @@
 # X Gallery Mode
 
-Userscript for x.com that adds a **Gallery** tab to every profile: all photos and videos of an account in one full-screen grid.
+Userscript for x.com that adds a **Gallery** tab to profiles and Home: photos, videos, text posts and quotes in a full-screen grid, with interactive likes, zoom and saved artist progress.
 
 ![Masonry layout, six columns](docs/gallery-1.jpg)
 
@@ -9,87 +9,117 @@ Userscript for x.com that adds a **Gallery** tab to every profile: all photos an
 ## Features
 
 * Full-size photos and videos in a full-width grid
+* Artist feeds and Home For you and Following feeds
+* Like and unlike controls with shared state and counts
+* Post text, quotes and author attribution
+* Zoom, pan and keyboard navigation
+* Saved artist reading progress for each signed-in account
 * Any number of columns
 * **Popular** and Most recent sort orders
 * Original quality downloads with dated file names
-* Keyboard arrows and mouse wheel navigation
-* Full-size photo copying from the lightbox
-* Hover previews for videos with a seek bar
+* Full-size photo copying from the grid and lightbox
+* Post link copying with a configurable domain
+* Hover and keyboard video previews with a seek bar
 * Volume control
 * Duplicate hiding
-* Reply hiding with own threads kept
-* Author's own posts only
+* Reply filtering with an option to keep own threads
 * Reverse image search on IQDB in a background tab
 * Multiple media per post as separate cards or a carousel
+* Post grouping outlines and clear selection
 * Group by month
 * Masonry or aligned rows
-* Choice of data source: media or posts
+* Choice of media, posts or feed sources
 * Native X look with theme colours
 * English and Russian interface
 * About dialog with the version, update date and repository links
+* Technical diagnostics in keyboard help
 * Automatic updates from this repository
 
-The **Gallery** tab appears in the profile tab bar on both the old and the new X web layouts:
+The **Gallery** tab appears in the profile tab bar on both the old and the new X web layouts. Home also has a Gallery entry for its feeds:
 
 ![The Gallery tab on a profile](docs/gallery-tab.png)
 
 ## Installation
 
 1. Install a userscript manager: [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/).
-2. Open the install link <https://raw.githubusercontent.com/ImoutoChan/ImoutoXGalleryMode/master/x-gallery-mode.user.js> and confirm the installation (or open [`x-gallery-mode.user.js`](x-gallery-mode.user.js) from a local copy of this repository).
-3. Visit any profile, e.g. <https://x.com/Annu_art_>, and click the **Gallery** tab.
+2. Open the [main script install link](https://raw.githubusercontent.com/ImoutoChan/ImoutoXGalleryMode/master/x-gallery-mode.user.js) and confirm installation, or open [`x-gallery-mode.user.js`](x-gallery-mode.user.js) from a local copy of this repository. Disable any other installed copy, then reload X.
+3. Sign in to X, open a profile or Home, and click **Gallery**.
 
-Updates come on their own: the script carries `@updateURL` / `@downloadURL` pointing at this repository, so the userscript manager checks for a new version on its usual schedule (or right away through "Check for userscript updates").
+The userscript manager checks this repository for updates on its usual schedule. Use **Check for userscript updates** in the manager to check immediately. Both scripts carry `@updateURL` and `@downloadURL` for the raw files on `master`.
 
-You need to be logged in to X: the gallery uses the same internal GraphQL requests as the site itself, with your session.
+You need to be logged in to X: the gallery uses the site's internal API with your existing session.
 
-The search button sends the "large" variant of the image to IQDB (`https://iqdb.org/?url=…`) through `GM_openInTab`, so the tab opens in the background and the gallery keeps focus; without `GM_openInTab` (e.g. when the script body is pasted into the console) a regular new tab opens.
+The image-search button opens IQDB with the selected image's large URL in a background tab. This sends the image URL to IQDB only when you click the button. Without `GM_openInTab`, a regular new tab opens.
 
-For downloads in Tampermonkey it is worth enabling `Settings → Downloads BETA → Browser API`; otherwise the script downloads through a blob link (works too, but without the folder picker). Downloads always take the original: photos as `name=orig` in the format X stored them in (JPG or PNG), never a resized `small`/`medium`/`large` variant; videos and GIFs as the mp4 with the highest bitrate X offers. File name: `<handle>_<YYYYMMDD>_<post id>_<media index>.<jpg|png|mp4>`, e.g. `Annu_art__20260819_2096226125081104526_1.jpg` (the post date is local, as shown in the gallery).
+For downloads in Tampermonkey, enable **Settings → Downloads BETA → Browser API** to use the browser's download handling. Otherwise, the script uses a blob link. Photos keep their original JPG or PNG format; videos and GIFs use the highest-bitrate MP4 available. File names follow `<handle>_<YYYYMMDD>_<post id>_<media index>.<ext>`, using the post's local date, for example `artist_20261128_123456789_1.jpg`.
+
+The optional [local-check companion](x-gallery-local-check.user.js) checks original media against a local Kekkai service. Install it alongside the main script if you use that service.
 
 ## Details
 
-- **Multiple media per post** — three modes in the menu with the stack icon: "Show all separately" (default), "Collapse vertical sets" and "Collapse all". Collapsing merges the attachments of one post into a carousel inside a single cell: arrows flip through the media, a click opens the current attachment in the lightbox, download applies to the current attachment. The first visible attachment sets the frame size, the others fit inside it. The vertical heuristic: a post has several attachments and each is at least 25% taller than it is wide. The mode persists and switches without reloading the feed; the video and duplicate filters keep working.
-- **Data source** — "Auto", "Media" or "Posts" in the header. "Auto" keeps the original behaviour: Popular loads posts, Most recent loads media and falls back to posts when the first page is empty. An explicit choice disables the automatic switch. "Media" supports Most recent only; "Posts" supports both sort orders. The choice persists; changing it restarts loading. Only photos, videos and GIFs from posts end up in the gallery.
-- **Whole images** — no cropping to squares, every picture keeps its aspect ratio (masonry layout).
-- **Any number of columns** — from 1 (full-width picture in original quality) to as many as you like. `−` / `+` buttons, an input field, hotkeys `[` / `]` (or `-` / `=`).
-- **Full window width** — the gallery opens on top of the page and takes the whole window instead of X's 600-pixel column.
-- **Two layouts** — a switch in the header: "masonry" (cards pull up without gaps) or "aligned rows" (all cards of a row share the height of the tallest one, images fit inside, footers line up).
-- **Group by month** — a header toggle: separators such as "September 2026 · 12 media", months from newest to oldest, the current sort order inside a month; the lightbox follows the on-screen order.
-- **Videos and GIFs too** — the grid shows a poster with a ▶ badge and the duration (or "GIF"). Hovering a card plays the video muted in a loop; leaving the card stops it and brings the poster back. Videos load only on hover. A progress bar appears under a playing preview: click or drag it to seek. The lightbox has a player (GIFs loop silently), downloads take the best-bitrate mp4. The "Videos" toggle in the header hides them when you only want pictures. The "Sound" pill (off by default) opens a volume popover with a slider and a mute button; the level applies to previews and to the lightbox player, and changes made inside the player are remembered as well. GIFs are always silent.
-- **Under every photo** — like count, date, a reverse image search button (IQDB, opens in a background tab), a button to download the original, a button to open the post in a new tab. Clicking a photo opens the lightbox (←/→ arrows or the mouse wheel flip photos, Esc closes; search, download and stats live there too: likes, reposts, views). The lightbox paints the variant already loaded for the grid at once and swaps in the large one when it arrives, so flipping never shows the previous photo while the next downloads; a small spinner in the corner shows while the sharper version or a video is still loading.
-- **Copy a photo** — press Ctrl+C (Command+C on Mac) in the lightbox or click **Copy** in the bottom bar to put the full-size photo on the clipboard. Ctrl+C still copies any selected post text.
-- **Duplicate hiding** — identical pictures posted several times collapse into one (the first in the current sort order stays). The comparison is perceptual: dHash + normalised correlation of 16×16 thumbnails, plus exact media key matches. The button shows how many are hidden; the toggle switches off with one click.
-- **Replies** — a menu with the reply icon: "Show all" (default), "Own threads only" and "Hide all". "Own threads only" removes the posts the author wrote as replies to somebody else, which is what fills a media feed with reaction pictures, and keeps the replies written under their own posts, where a thread usually continues the same work. "Hide all" leaves originals alone. A reply is recognised by `in_reply_to_status_id_str` (with `conversation_id_str` as a fallback) and the addressee by `in_reply_to_user_id_str`, so no extra requests are needed. The mode persists and switches without reloading the feed; the pill tooltip shows how many media are hidden. Replies to other people come from the "Media" source only, "Posts" never returns them, while replies to one's own posts appear in both.
-- **No reposts** — only the author's own posts are shown.
-- **Sort orders** — "Popular" (X's native server-side sort by likes, paginated) and "Most recent". "Popular" opens by default.
-- **Native design** — the tab is cloned from a real profile tab, the palette comes from the current X theme (Lights out / Dim / Default) together with the accent colour, Chirp font, the same radii, shadows and hover states as X. The header tools follow the profile name and wrap onto further lines only when they run out of room.
-- Works on profile pages (`/name`, `/name/with_replies`, `/name/media` …), survives SPA navigation, remembers settings (columns, sort order, layout, grouping, sound and volume, the duplicates toggle, the replies mode). A URL with `#gallery` opens the gallery right away; the browser's Back button closes it.
-- English or Russian interface depending on the X interface language.
+- **Multiple media per post** — the stack menu offers **Show all separately**, **Collapse vertical sets** and **Collapse all**. A vertical set has several attachments, each at least 25% taller than it is wide. Collapsing puts the attachments in a carousel inside one cell. Its first visible attachment sets the frame size; the others fit inside it. Arrows change the attachment, and opening or downloading acts on the current one. Tap an attachment's index badge to collapse or expand just that post. The lightbox shows both the gallery position and the attachment's position within its post.
+- **Data source** — choose **Auto**, **Media**, **Posts** or **Feed** on a profile. Auto loads media for Most recent, falling back to posts when the first media page is empty; Popular uses the original-post timeline. Media supports Most recent only. Media and Posts show the artist's own media. Feed follows the artist's native timeline, including reposts and text-only posts. Changing source restarts loading.
+- **Home feeds** — switch between **For you** and **Following** or use **Refresh feed** to start again. Home keeps X's native order and starts fresh each time. Overlapping pages are deduplicated. If pages keep repeating or add very little visible content, loading pauses and offers **Load more** and **Refresh feed**; the cards already loaded stay available.
+- **Whole images** — pictures keep their aspect ratio instead of being cropped to squares.
+- **Any number of columns** — choose from 1 to 200 columns using the buttons, input field or `[` / `]`. In the grid, `-` / `+` also change the column count; inside the lightbox, they control zoom.
+- **Full window width** — the gallery opens over the page and fills the window instead of X's narrow content column.
+- **Two layouts** — masonry places cards in columns without vertical gaps; aligned rows give cards a shared row height and align their footers. Translucent outlines group attachments from the same post. A separate accent outline marks the selected item, including when its lightbox is open.
+- **Group by month** — month headings separate media while preserving the selected sort order within each month. The lightbox follows the displayed order. Sorting and grouping controls that would change native feed order are disabled in feed mode.
+- **Videos and GIFs** — cards show a poster, play badge and duration. Hovering or selecting a card with the keyboard starts its preview; moving away stops it. The progress bar supports seeking. The lightbox has a video player, and downloads use the highest-bitrate MP4. The **Videos** toggle hides video cards. The **Sound** pill opens volume and mute controls shared by previews and the lightbox; GIFs stay silent.
+- **Post controls** — cards and the lightbox show available like, comment, repost and view counts. Like controls share state across every copy of a post and remain available when the lightbox's text panel is hidden. Success appears after X confirms the action; failures restore the previous state. A failed write is checked before another attempt. Hovering or focusing a heart can refresh its state, with a short cache and spaced requests. Comments open in an active tab; the original-post and IQDB buttons open background tabs.
+- **Post text and quotes** — the lightbox includes the author, post text, quoted post and statistics. Long post and quote texts have separate **Show more** controls when they exceed 75% of the window height. Press **I** or use the outside handle to hide the text panel. Grid captions expand on hover or focus; **T** toggles them. Feed text cards show the post and quote, with author and repost indicators.
+- **Zoom and pan** — use the wheel, pinch, double-click or `+` / `-` in the lightbox. Drag a zoomed image to pan; **0** fits it again. Zooming a photo loads the original. Each new item resets zoom. Arrow keys and **Shift+wheel** move between items. A lightly blurred thumbnail or poster appears while the next item loads. Clicking empty lightbox space closes it.
+- **Keyboard navigation** — arrows or **J/K** select the next or previous item; **Home/End** jump to the first or last loaded item; **Enter** opens the selection. **L** toggles a like, **D** downloads, **O** opens the post and **C** opens comments. **Esc** closes the active dialog, lightbox or gallery. **?** opens the full shortcut list. Physical letter keys also work with a Russian keyboard layout. Inputs, selected text and native video controls retain their usual behaviour. Closing the lightbox returns focus to its selected grid card.
+- **Copy a photo** — press **Ctrl+C** (**Command+C** on Mac) on a selected grid photo or in the lightbox, or use the lightbox's Copy button. The original-resolution photo is encoded as PNG for the clipboard. Selected text keeps normal copying behaviour. Browser permissions and clipboard support still apply.
+- **Copy a post link** — **Shift+C** copies a clean HTTPS post URL. The toolbar's link settings let you choose a domain such as `x.com` or `fxtwitter.com`. Tracking parameters and media suffixes are removed. The chosen domain changes clipboard text only; the gallery does not contact that service.
+- **Duplicate hiding** — repeated pictures collapse to the first match in the current order. Matching uses exact media keys, dHash and normalized correlation of 16×16 thumbnails. The toggle shows how many items are hidden and can be switched off at any time.
+- **Replies** — choose **Show all**, **Own threads only** or **Hide all**. Own threads keeps the author's replies under their own posts while hiding replies addressed to other people. The choice persists and updates the current layout without reloading. Reply information comes from the timeline response.
+- **Artist media and reposts** — Media and Posts keep the artist's own media. Artist Feed and Home can include reposts and identify both the author and the reposter.
+- **Sort orders** — **Popular** uses X's paginated sort by likes; **Most recent** follows chronological order. Popular is the default for artist media. Feed sources keep native order.
+- **Reading progress** — the current page, selection, filters and lightbox position are saved separately for each signed-in viewer, artist and source. Delegated accounts have separate saved positions too. Returning restores that page's post metadata and loads media as needed; earlier pages are not fetched again. **Start from beginning** clears the current saved position. Home always starts fresh. Older checkpoints without viewer ownership are ignored, and saving is disabled when the viewer cannot be identified.
+- **Account changes** — when a session change is detected, the open gallery closes, cached likes are cleared, and old pending work cannot populate the new gallery or start a mutation under the new session. Reopen Gallery after switching accounts. Reading checkpoints contain post text and media metadata in local userscript storage, with `localStorage` as the fallback when testing without userscript APIs.
+- **Native design** — the tab, theme colours, accent colour, Chirp font, controls and menus follow X. Header controls wrap to fit the available width. Profiles and Home work with X's navigation; a profile URL ending in `#gallery` opens the gallery directly, and Back closes it. Layout, source, sound, filtering and other preferences persist.
+- **English and Russian** — the interface follows X's language, with English as the fallback. Post text, names and native browser player controls keep their original language.
+- **Optional local checks** — the companion fetches original media, computes MD5 locally and sends hashes to `http://localhost:11303/FileStatus`. Configure its token through the userscript-manager menu. Exact matches can be highlighted or hidden; related-file results are shown separately. Text-only cards have no media to check.
 
 ## How it works
 
 | What | Where from |
-|---|---|
+| --- | --- |
 | User by handle | GraphQL `UserByScreenName` |
-| "Popular" sort | GraphQL `UserOriginalsTimeline` with `sortByMostLiked: true` — the same request X makes when "Popular" is chosen on a profile; only posts with media are taken from the response |
-| "Most recent" sort | GraphQL `UserMedia` — the source of the Media tab (photos and videos). For age-restricted (sensitive) accounts X returns it empty, so the gallery automatically falls back to the chronological `UserOriginalsTimeline` |
-| Replies | `in_reply_to_status_id_str` and `in_reply_to_user_id_str` of the post, with `conversation_id_str` as a fallback when X stops sending them. `UserMedia` includes the replies the author wrote, `UserOriginalsTimeline` returns only their own posts and threads |
-| Videos | The post's `video_info.variants`: the mp4 with the highest bitrate is used for playback and download, the poster is `media_url_https` with the same `name=…` sizes as photos |
-| Query identifiers (`queryId`) | Read from X's main JS bundle (`main.*.js`) and cached per bundle version; when they go stale (HTTP 400/404) they are re-read automatically. The script ships fallback values. |
-| Images | `pbs.twimg.com/media/<id>?format=<ext>&name=<small|medium|large|orig>` — the grid variant is picked for the column width and DPR; clipboard copies use `orig` and are encoded as PNG |
+| Popular sort | `UserOriginalsTimeline` with `sortByMostLiked: true` |
+| Most recent and profile media | `UserMedia` and supported media-timeline variants, with the original-post fallback when the first Auto media page is empty |
+| Artist Feed | An observed native `UserTweets` request |
+| Home feeds | An observed native `HomeTimeline`, `HomeLatestTimeline` or supported feed request |
+| Replies | Timeline reply fields, including `in_reply_to_status_id_str`, `in_reply_to_user_id_str` and `conversation_id_str` |
+| Videos | `video_info.variants`; the highest-bitrate MP4 is used for playback and download |
+| Query identifiers and request signing | X's frontend bundles and native transaction middleware; discovery refreshes when cached query IDs become stale |
+| Liked-state lookup | Loaded post data, then `TweetResultByRestId` when needed |
+| Like and unlike | `FavoriteTweet` and `likeButtonControlUnfavoriteMutation`, with legacy support |
+| Text, quotes, counts and avatars | Data already present in timeline responses |
+| Images | `pbs.twimg.com/media/<id>?format=<ext>&name=<small\|medium\|large\|orig>`; grid sizes follow card width and screen density |
 
-X's rate limiting (HTTP 429) is handled: the gallery shows a countdown and resumes on its own.
+Feed request templates stay in memory and are discarded when the account changes. Legacy and Relay response layouts are supported. X's internal API can change independently of this script.
 
-The bottom-right corner holds a panel with the last API response, collapsed by default. Its header reads `API · remaining / limit` (e.g. `API · 47 / 100`); unknown values are shown as `—`. Expanding it reveals the operation, HTTP status, response time, request limit, remaining requests, reset time and the raw `Retry-After`. A missing header is shown as "Not provided". For 429 the scheduled retry time is displayed as well: from `x-rate-limit-reset`, or 60 seconds later when no usable reset time exists. `Retry-After` is shown for diagnostics but does not change the delay. The panel reports responses to the script's own requests, not X's background requests.
+The API panel in the bottom-right corner shows the last gallery request. Its header displays the remaining request quota when X supplies it. Expand it for the operation, HTTP status, response time, quota, reset time and server retry delay. A rate-limited request shows a countdown using available reset/retry information, with a fallback delay. Like writes are never automatically retried, and no fixed number of likes per second is guaranteed.
+
+Open **? → Copy diagnostics** to copy a technical report for troubleshooting. It includes allowlisted operation names, response structure, counts, relative timings, status codes and source line/column locations, with at most 100 events. It excludes account identifiers, post content, URLs, credentials, cursor values and arbitrary dictionary keys. If clipboard access fails, it downloads a JSON file. Reports are not automatically uploaded. Locally saved reading checkpoints are separate and do contain the current page's post metadata.
 
 ## Development
 
-One file, no dependencies. Syntax check: `node --check x-gallery-mode.user.js`. The version history lives in the comment right after the metadata block at the top of the script.
+Each userscript is one JavaScript file with no runtime dependencies or build step. The version history lives in the comment immediately after its metadata block and in [CHANGELOG.md](CHANGELOG.md).
 
-Tests for pagination, error handling and the video preview life cycle: `node --test tests/gallery.test.js`. The tests execute the script's code with stubbed API responses and never connect to X.
+Use Node.js 22 or later to run syntax checks and all tests:
 
-For one-off debugging you can paste the script body (without the `==UserScript==` header) into the console on a profile page — without `GM_*` the settings live in `localStorage` and styles are injected with a `<style>` tag.
+```sh
+node scripts/check.cjs
+```
+
+The command passes test files explicitly, including on Windows and Node 22. Tests execute script code with synthetic responses and do not connect to X. The GitHub Actions workflow checks Node 22 and 24 on Linux and Windows. These checks do not establish compatibility with X's live API; use the [manual browser checklist](docs/MANUAL_QA.md) for that.
+
+See [development notes](docs/DEVELOPMENT.md) for test coverage and [localization notes](docs/LOCALIZATION.md) for English/Russian text conventions.
+
+For one-off debugging, disable the installed copy and paste the script body, without its metadata header, into the console on a profile page. Without `GM_*`, settings use `localStorage` and styles use a `<style>` element. Remove `#xg-styles` before injecting another build.
 
 ## License
 

@@ -1,0 +1,74 @@
+# Manual browser checks
+
+Use this checklist after installing an update. It covers the parts that automated tests cannot check against the live X website. Tick each item after trying it and seeing the expected result.
+
+## Before you start
+
+- [ ] Sign in to X and install the version you want to check. Disable any other copy of X Gallery Mode, then reload the page.
+- [ ] Choose an artist with photos, a video and a post with several attachments. Also find a text post or quote in a feed.
+- [ ] Note the version shown in **About**. Repeat the main display checks in English and Russian, in light and dark themes, and with a narrower browser window.
+
+## Open and browse
+
+- [ ] Open **Gallery** on the artist's profile. Photos and videos should appear, and the toolbar should fit the window.
+- [ ] Try **Auto**, **Media**, **Posts** and **Feed**. Media and Posts should show the artist's own media; Feed may also show reposts and text posts.
+- [ ] Open Gallery on Home. Switch between **For you** and **Following**, then choose **Refresh feed**. Each switch or refresh should start that feed again.
+- [ ] Scroll through several pages. If loading pauses, **Load more** should continue while keeping existing cards. On Home, **Refresh feed** should start over. Repeated or filtered pages should not cause an endless loading loop.
+- [ ] Change columns, layout, video visibility, duplicate hiding and reply filters. Cards should remain usable in both masonry and aligned rows. Controls that would reorder a feed should be disabled there.
+
+## View photos, videos and posts
+
+- [ ] Open a photo. Use the wheel or `+` / `-` to zoom, drag to pan, and press **0** to fit it again. Try a pinch gesture if your device supports it.
+- [ ] Move between items quickly with the arrow keys or **Shift+wheel**. The selected item should update immediately, even if the sharper image is still loading. A previous image should never replace the current one.
+- [ ] Preview a video by hovering over it, then by selecting it with the keyboard. Check playback, seeking, sound and volume. Native video controls should still work in the lightbox.
+- [ ] Open a post with long text or a long quote. **Show more** should appear when the text fills most of the window. Post and quote text should expand independently.
+- [ ] Press **I** to hide and show the lightbox's text panel. The like control should remain available. Press **T** to hide and show grid captions; hovering or focusing a caption should expand it.
+- [ ] On a post with several attachments, select a later attachment and click its index badge to collapse the group. The first attachment still visible after filtering should represent the group. Expand it again and check the post outline and attachment counter.
+- [ ] Click empty space around the lightbox media. It should close and return focus to the selected grid card. Dragging to pan or using media controls should keep it open.
+
+## Likes, shortcuts and copying
+
+Liking a post changes your real X account. Use a post you are comfortable liking and undo the action when finished.
+
+- [ ] Like and unlike that post from a grid card and the lightbox, including with the text panel hidden. Hearts and counts should agree. The success message should appear after the request completes.
+- [ ] Try arrows or **J/K**, **Home/End**, **Enter**, **L**, **D**, **O**, **C**, **Esc** and **?**. Help lists the actions. Comments should open in an active tab; **O** should open the original post in the background.
+- [ ] Select a photo and press **Ctrl+C** or **Command+C**, then paste into an image-capable app. Repeat from the lightbox. Selecting post text first should copy that text instead.
+- [ ] Press **Shift+C** and paste the link into a text editor. Change the copied-link domain in the toolbar settings and repeat. The link should use that domain without tracking parameters or a photo/video suffix.
+- [ ] Type in an input, select text, and try a Russian keyboard layout. Gallery shortcuts should leave normal typing and selected-text copying alone; physical shortcut keys should still work with the Russian layout.
+
+## Saved progress and account privacy
+
+- [ ] Browse several pages of an artist's gallery, select an item and close or reload the page. Returning should restore that page and selection. Earlier pages should not load again.
+- [ ] Repeat with another artist and with the artist's **Feed** source. Each should keep its own position. **Start from beginning** should reset only the current artist/source. Home should always start fresh.
+- [ ] If you use two X accounts, leave a gallery open, switch accounts in another X tab, then return. The old gallery should close. Reopen it and check that the new account has its own likes and saved progress.
+- [ ] If the first account can view a protected profile that the second cannot, visit it with the second account. Cached text or media from the first account should not appear.
+- [ ] If you use delegated accounts, repeat the account-switch check for those too. Logout should also close the old gallery and prevent its controls from sending actions.
+
+Saved positions from versions before viewer isolation are intentionally not restored. Expect to start again once after that update. If X does not expose a usable viewer identity, saved progress is disabled.
+
+## Help and diagnostics
+
+- [ ] Open **?** and use **Tab** to reach both Close and **Copy diagnostics**. Press **Esc**. Focus should return to the gallery.
+- [ ] Choose **Copy diagnostics** and paste the report into a text editor. It should contain technical operation names, counts, timings and response structure. It should not contain account names or IDs, post text, request/media URLs, cookies, tokens or cursor values. If copying is unavailable, a JSON file should download instead.
+- [ ] Check menus, About, link settings and help in both languages. Labels, tooltips and messages should use the selected language; posts and account names should stay as written by their authors.
+
+## Optional failure checks
+
+Use these if you are comfortable with your browser's developer tools. Restore the Network panel to **Online** afterwards.
+
+- [ ] Set the Network panel to **Offline**, then try loading another page. The gallery should show an understandable error. After returning online, Retry should work without losing loaded cards.
+- [ ] With a known post selected, try a like while offline. The heart and count should return to their previous state, with an error instead of a success message. Going online should not automatically repeat the write.
+
+## Optional local-check companion
+
+These checks need a running local Kekkai service and the companion script.
+
+- [ ] Check a file you know is saved locally and one that is not. Exact matches should be marked; a related-file result should not be shown as an exact match.
+- [ ] Turn on **Hide saved**, load more cards, then stop the check. New cards should be checked while it runs, and stopping should remove its marks and hidden-card state.
+- [ ] Try an incorrect token or stop the local service. The companion should show an understandable error and remain responsive.
+
+## Report a problem
+
+Include the script version, interface language, source/feed, steps to reproduce, what you expected and what happened. Add the report from **? → Copy diagnostics** for loading problems.
+
+Check attachments before posting. Share the exported diagnostics rather than full network logs, cookies, authorization headers or page dumps, which can contain private account data.

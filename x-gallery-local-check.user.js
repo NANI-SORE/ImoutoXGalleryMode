@@ -2,9 +2,11 @@
 // @name         X Gallery — Local media check
 // @name:ru      X Gallery — проверка локальных медиа
 // @namespace    imouto.x-gallery-local-check
-// @version      1.1.1
-// @description  Optional companion for X Gallery Mode: check original media MD5 against local Kekkai and highlight exact matches.
+// @version      1.1.2
+// @description  Optional companion for X Gallery Mode: check original media MD5 against local Kekkai, highlight exact matches and hide saved files.
+// @description:ru  Дополнение для X Галереи: проверка MD5 оригиналов медиа в локальном Kekkai, подсветка точных совпадений и скрытие сохранённых файлов.
 // @author       ImoutoChan
+// @license      Copyright ImoutoChan
 // @homepageURL  https://github.com/ImoutoChan/ImoutoXGalleryMode
 // @supportURL   https://github.com/ImoutoChan/ImoutoXGalleryMode/issues
 // @updateURL    https://raw.githubusercontent.com/ImoutoChan/ImoutoXGalleryMode/master/x-gallery-local-check.user.js
@@ -25,6 +27,9 @@
 
 /*
   Changelog
+
+  1.1.2 — 2026-11-28
+    • Add Russian metadata, normalize language detection and use informal Russian consistently.
 
   1.1.1 — 2026-09-06
     • Update and download URLs point at the GitHub repository (ImoutoChan/ImoutoXGalleryMode), so
@@ -48,13 +53,13 @@
   const HIDE_KEY = 'hide-saved';
   const BATCH_SIZE = 16;
   const RING = 2 * Math.PI * 9; // circumference of the progress ring (r = 9 in a 24×24 viewBox)
-  const ru = (document.documentElement.lang || navigator.language || '').startsWith('ru');
+  const ru = (document.documentElement.lang || (document.cookie?.match(/(?:^|;\s*)lang=([a-z]{2})/i) || [])[1] || navigator.language || '').slice(0, 2).toLowerCase() === 'ru';
   const T = ru ? {
     check: 'Проверить локально', stop: 'Остановить проверку', active: 'Локально',
     token: 'Токен Kekkai API', tokenPrompt: 'Токен локального Kekkai API (можно оставить пустым; сохраняется в настройках этого юзерскрипта):',
     found: 'Точный MD5 найден локально', relative: 'API нашёл связанный файл (RelativePresent), точное совпадение не подтверждено',
     absent: 'MD5 не найден локально', failed: 'Не удалось проверить медиа',
-    auth: 'API отклонил токен. Измените его через меню юзерскрипта.',
+    auth: 'API отклонил токен. Измени его через меню юзерскрипта.',
     apiError: 'Локальный API недоступен или вернул некорректный ответ',
     progress: 'Проверено', errors: 'Ошибок', hint: 'MD5 оригиналов фото и выбранных MP4. Новые карточки проверяются автоматически, пока проверка включена.',
     hide: 'Скрыть сохранённые', hiddenCount: 'скрыто', hideHint: 'Убирать из галереи медиа, чей MD5 найден локально (действует при включённой проверке).',

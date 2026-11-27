@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         X Gallery Mode
-// @name:ru      X Галерея профиля
+// @name:ru      X Галерея
 // @namespace    imouto.x-gallery-mode
-// @version      1.10.2
-// @description  Gallery tab to X/Twitter profiles: uncropped images/videos in a fullscreen masonry grid, highly customizable, downloads, deduplication, Popular/Most recent
-// @description:ru  Вкладка «Gallery» в профилях X/Twitter: изображения целиком без обрезки, любое число колонок, на всю ширину экрана, скачивание, открытие поста, лайки, скрытие дубликатов, фильтр ответов, без репостов, сортировка «популярные / новые».
-// @author       ImoutoChan
+// @version      1.21.5
+// @description  Fullscreen X/Twitter gallery for profiles and For you / Following feeds: photos, videos, text and quotes, likes, zoom/pan, keyboard controls, original downloads, clipboard copying and saved artist progress.
+// @description:ru  Полноэкранная галерея профилей и лент X/Twitter: фото, видео, текст и цитаты, лайки, масштабирование, горячие клавиши, скачивание оригиналов, копирование изображений и ссылок, сохранение позиции у авторов.
+// @author       ImoutoChan, NaniDeagle
 // @license      Copyright ImoutoChan
 // @homepageURL  https://github.com/ImoutoChan/ImoutoXGalleryMode
 // @supportURL   https://github.com/ImoutoChan/ImoutoXGalleryMode/issues
@@ -19,12 +19,168 @@
 // @grant        GM_addStyle
 // @grant        GM_download
 // @grant        GM_openInTab
-// @run-at       document-idle
+// @run-at       document-start
+// @sandbox      raw
+// @inject-into  page
 // @noframes
 // ==/UserScript==
 
 /*
   Changelog
+
+  1.21.5 — 2026-11-28
+    • Isolate saved progress and like state by signed-in viewer, including delegated accounts.
+    • Close stale galleries and discard pending reads and writes when the session changes.
+    • Ignore older checkpoints without viewer ownership.
+
+  1.21.4 — 2026-11-28
+    • Use X Gallery Mode consistently across project descriptions and publishing instructions.
+    • Keep the About dialog focused on the project repository and issue tracker.
+
+  1.21.3 — 2026-11-28
+    • Move diagnostics into keyboard help and make both help actions keyboard accessible.
+    • Allowlist diagnostic fields, schema keys, type names and operations; remove request URLs,
+      dynamic object keys, arbitrary stack names, account identifiers and all request/post values.
+
+  1.21.2 — 2026-11-28
+    • Complete the English/Russian UI audit: localize error messages, feed operation labels,
+      compact counts and date tooltips; correct source descriptions and companion metadata.
+    • Package the current regression suite, localization checks, release checks and publishing docs.
+
+  1.21.1 — 2026-11-28
+    • Carry the gallery's recent post IDs into Home pagination instead of clearing seenTweetIds on
+      every page. Keep the request bounded and reset it when refreshing or switching feeds.
+    • Pause repeated cursors and sustained low-yield pages with explicit Continue/Refresh controls,
+      preserving loaded cards. Count visible additions so filtered pages cannot cause endless loading.
+    • Diagnose repeated posts, visible additions, cursor progress, and unresolved repost schemas
+      without logging post IDs, text, cursor values or credentials.
+
+  1.21.0 — 2026-11-28
+    • Press Shift+C in the grid or viewer to copy the selected post's URL, with success/error feedback.
+    • Choose a custom copied-link domain from the toolbar's link settings; remember it across sessions.
+      Copy a clean HTTPS post link without media suffixes or tracking parameters.
+
+  1.20.1 — 2026-11-28
+    • Collapsing a post with its index badge starts at the first visible attachment and selects it.
+    • Press C in the grid or viewer to open the current post's comments in an active new tab.
+
+  1.20.0 — 2026-11-28
+    • Keep an interactive like/count control visible over media while the viewer drawer is collapsed.
+    • Collapse viewer post/quote text only beyond 75% of viewport height; expand grid captions on
+      hover or keyboard focus with animation, up to half the card height, without reflowing the grid.
+    • Open comment counters in an active new tab. Close on empty viewer-space taps at any zoom,
+      while preserving image clicks and suppressing clicks produced by pan/pinch gestures.
+    • Show author avatars on Home-feed cards, with both accounts and a repost badge for reposts.
+    • Copy the selected photo at its original resolution with Ctrl/Cmd+C from either grid or viewer.
+
+  1.19.1 — 2026-11-27
+    • Show the current attachment's position within its post beside the viewer's overall item counter.
+      Keep the post's full group numbering when grid groups are collapsed or attachments are filtered.
+
+  1.19.0 — 2026-11-27
+    • Parse the Relay feed format shown in diagnostics: nested content, snake-case cursors, details,
+      media_entities2 and quoted_tweet_results, alongside existing GraphQL/REST timelines.
+    • Add an artist Feed source using X's native UserTweets request, including text-only posts and
+      repost attribution while keeping likes/downloads attached to the original post.
+    • Keep artist-feed checkpoints separate from media-gallery progress and preserve native order.
+    • Toggle the viewer's content drawer with I or an outside >> / << handle; remember the preference.
+
+  1.18.2 — 2026-11-27
+    • Recover named home-feed GET requests from Resource Timing when X loaded them before the
+      userscript observer, preserving live query parameters without extra discovery requests.
+    • Keep recovery separate for For you / Following, discard old-account and rejected templates,
+      and report missing request parameters instead of silently depending on native scrolling.
+
+  1.18.1 — 2026-11-27
+    • Add bounded, redacted home-feed diagnostics: request names/status, response schemas, parser rejection,
+      template discovery and rendering counts. Copy the report from the Home toolbar or error state.
+    • Observe unrecognized read operations without replaying them, and associate named home requests
+      before tabs mount. Stop discovery on a rejected home response and limit background scrolling to two attempts.
+
+  1.18.0 — 2026-11-27
+    • Render author, full note text and quoted posts in a responsive viewer panel. Long post and quote
+      texts collapse independently by default; unavailable quotes keep an explicit placeholder.
+    • Add quote indicators, one-line grid captions and a Text / T toggle. Tap an attachment's index badge
+      to collapse or expand that post's media without changing the global grouping preference.
+    • Include text-only posts in Home, with full post/quote previews capped by half the viewport or the
+      surrounding row height, whichever is larger. Keep text cards navigable and likeable.
+
+  1.17.0 — 2026-11-27
+    • Add Gallery on Home with For you / Following switches and Refresh. Home feeds always start fresh;
+      artist checkpoints remain separate and unchanged. Preserve native feed order and include reposted media.
+    • Observe home reads from document start and learn each feed's current request from X itself, keeping its query, features and feed options
+      in memory only. Support GraphQL and REST timeline responses, pagination, ads and stale-request guards.
+    • Show the post author in home cards and the viewer. Keep likes, shortcuts, zoom and video controls.
+
+  1.16.0 — 2026-11-27
+    • Save the current page, item and reading position separately for each artist across tabs and sessions.
+      Restore only that page from cached metadata, then continue with its next cursor; never replay earlier pages.
+    • Restore the account's timeline/filter choices and viewer state. Save after navigation/scrolling and on exit.
+    • Add a page indicator and Start from beginning button that clears only the current artist's checkpoint.
+
+  1.15.1 — 2026-11-27
+    • Cache navigation indexes and viewport geometry so moving between cards does not scan the
+      full gallery or measure every scroll target after changing selection.
+    • Swap collapsed attachments inside their existing slots without relaying out the gallery.
+    • Skip rendering off-screen card contents and keep gallery-only mutations out of profile-tab discovery.
+
+  1.15.0 — 2026-11-27
+    • Show comment counts from the timeline's existing reply_count in cards and the viewer;
+      omit unavailable counts and make no additional requests for them.
+    • Leave 80 px plus the device safe area below items scrolled into view, including the last row.
+    • Lightly blur cached photo thumbnails and video posters while the full media loads.
+      Clear the blur on success or failure and ignore loads from previously viewed items.
+
+  1.14.2 — 2026-11-27
+    • Increase row and column spacing to 10 px and strengthen the rounded post-group borders.
+    • Draw the selected card's 4 px accent border above images and videos, with light/dark
+      contrast edges. Keep selection below the sticky toolbar and transparent to pointer input.
+
+  1.14.1 — 2026-11-27
+    • Start video/GIF previews when navigating or focusing grid items, including collapsed slides.
+      Stop the previous preview when moving away, reuse it when staying on the same item, and
+      ignore hover changes caused by scrolling until the pointer actually moves.
+
+  1.14.0 — 2026-11-27
+    • Add translucent rounded outlines around media belonging to the same post. Borders follow
+      adjacent cards across rows and masonry steps; separate sections share a stable color.
+    • Highlight the complete post outline on pointer/keyboard selection. Rebuild outlines after
+      resizing, filtering, loading more media or changing collapsed attachments without moving cards.
+
+  1.13.0 — 2026-11-24
+    • Keyboard controls in the grid and viewer: L likes/unlikes, arrows or J/K navigate, Enter opens,
+      Home/End jump to the first/last loaded item, D downloads, O opens the post, and ? shows help.
+      Physical letter keys work with non-English layouts; typing and held action keys are protected.
+    • Viewer navigation scrolls and selects the corresponding grid card, including collapsed media.
+      Closing the viewer restores focus there for continued keyboard navigation.
+    • Show a short success toast only after X confirms a like/unlike; preserve error feedback.
+
+  1.12.3 — 2026-11-24
+    • Reuse X's transaction-header middleware and its cached signer instead of initializing the
+      low-level signer again after the page's loading-animation nodes have been removed.
+    • Missing, broken or stalled optional signing can no longer prevent the actual API request.
+      Keep the existing hover cache, rate-limit backoff and single-attempt mutations.
+
+  1.12.2 — 2026-11-24
+    • Allow clicks using known liked state even when an optional hover lookup fails. Ignore stale
+      lookups after a click; verify uncertain state after failed writes before another mutation.
+    • Coalesce pan/pinch updates into animation frames, cache viewport geometry, and avoid redundant
+      layout/control updates during dragging.
+
+  1.12.1 — 2026-11-24
+    • Fix likes for the new X frontend: api.x.com endpoints, current mutation names, camelCase variables,
+      Relay query discovery and fresh transaction headers generated by X's own current module.
+    • Read existing likes from both legacy responses and the new perspective/counts fields.
+
+  1.12.0 — 2026-11-24
+    • Zoom photos, GIFs and videos in the lightbox with the wheel, pinch, +/- or the zoom buttons.
+    • Drag to pan, double-click to zoom/reset, and press 0 or the percentage to fit the viewport.
+      Arrows and Shift+wheel navigate; each new item resets the view. Zooming a photo loads its original.
+
+  1.11.0 — 2026-11-24
+    • Like and unlike posts from grid cards and the lightbox, with synchronized counts and filled hearts.
+    • Preserve timeline liked state; refresh on hover/focus or before clicking, with a two-minute cache,
+      debounced hovers, serialized lookups and shared rate-limit backoff. No bulk state requests.
 
   1.10.2 — 2026-11-24
     • Restore the Gallery tab on profiles using the new X web layout.
@@ -176,6 +332,8 @@
     UserOriginalsTimeline: 'F3G579cN5xm0xa_j76q08Q',
   };
 
+  const LIKE_OPERATIONS = ['TweetResultByRestId', 'FavoriteTweet', 'UnfavoriteTweet', 'likeButtonControlUnfavoriteMutation'];
+
   const TIMELINE_FEATURES = {
     rweb_video_screen_enabled: false, rweb_cashtags_enabled: true,
     profile_label_improvements_pcf_label_in_post_enabled: true, responsive_web_profile_redirect_enabled: true,
@@ -209,7 +367,8 @@
 
   const PAGE_SIZE = 40;
   const MAX_EMPTY_PAGES = 6;      // consecutive pages without photos before auto-loading pauses
-  const GRID_GAP = 4;
+  const GRID_GAP = 8;
+  const CARD_TEXT_HEIGHT = 24;
   const META_HEIGHT = 36;
   const META_HEIGHT_COMPACT = 28;
   const NARROW_BELOW = 235;       // column width (px) below which the date is hidden
@@ -227,12 +386,12 @@
 
   const SETTINGS_KEY = 'xg.settings';
   const QUERY_IDS_KEY = 'xg.queryIds';
-  const DEFAULT_SETTINGS = { columns: 4, sort: 'popular', source: 'auto', multiMedia: 'all', replies: 'all', hideDuplicates: true, layout: 'masonry', groupByMonth: false, showVideos: true, sound: false, volume: 0.5 };
+  const DEFAULT_SETTINGS = { columns: 4, showText: true, showViewerPost: true, copyPostDomain: 'x.com', sort: 'popular', source: 'auto', multiMedia: 'all', replies: 'all', hideDuplicates: true, layout: 'masonry', groupByMonth: false, showVideos: true, sound: false, volume: 0.5 };
 
   // Shown in the About dialog. VERSION and UPDATED must match @version and the newest changelog entry;
   // tests/gallery.test.js fails when they drift apart.
-  const VERSION = '1.10.2';
-  const UPDATED = '2026-11-24';
+  const VERSION = '1.21.5';
+  const UPDATED = '2026-11-28';
   const REPO_URL = 'https://github.com/ImoutoChan/ImoutoXGalleryMode';
   const LOGO = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz48c3ZnIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDMxLjM0IDI3LjI3Ij48ZGVmcz48c3R5bGU+LmR7ZmlsbDojZmZmO30uZXtmaWxsOiMyMzFmMjA7fTwvc3R5bGU+PC9kZWZzPjxnIGlkPSJhIi8+PGcgaWQ9ImIiPjxnIGlkPSJjIj48Zz48cGF0aCBjbGFzcz0iZSIgZD0iTTE5Ljk2LC44MmgwYy0xLjY2LC42LTMuMjMsMS42LTQuNDQsMi44NmgwYy0uOTYtMS4yMy0yLjQyLTIuMi00LjA0LTIuODRoMEM2LjA2LTEuNjYtMS43NywxLjU4LC4zNiw5LjR2LjAzYy41NiwxLjc4LDEuODQsNC4yOCw0LjE3LDZ2MGgwYzMuMTksMi4zMywxMC4zMiw4LjksMTEuMDgsMTEuODNoMGMuODEtMy4yNyw2LjcyLTcuMjgsMTEuMDctMTEuNTZoMGMyLjA0LTIsMy43My00LjA4LDQuMzYtNi4yMUMzMi44MSwyLjQ3LDI2LjAzLTEuOTEsMTkuOTYsLjgyWiIvPjxwYXRoIGNsYXNzPSJkIiBkPSJNMTkuOTcsLjgyYy0xLjY3LC42LTMuMjMsMS42LTQuNDUsMi44Ni0uOTYtMS4yMi0yLjQxLTIuMi00LjA0LTIuODNDNi4wNS0xLjY3LTEuNzcsMS41OCwuMzYsOS40YzAsLjAxLDAsLjAyLDAsLjAyLC41NywxLjc4LDEuODUsNC4yOCw0LjE4LDYuMDEsMS41OSwxLjE3LDQuMTgsMy4zOSw2LjQ2LDUuNjksMi4yNywyLjMsNC4yNSw0LjY4LDQuNjMsNi4xNCwuNC0xLjY0LDIuMDgtMy40Niw0LjItNS40LDIuMTMtMS45NSw0LjctNC4wMiw2Ljg3LTYuMTYsMi4wNi0yLjAxLDMuNzMtNC4wOCw0LjM3LTYuMkMzMi44MSwyLjQ3LDI2LjA0LTEuOTEsMTkuOTcsLjgyWm0tLjMsMS41MmMuMTMsLjEsMS45NCwxLjg3LDMuMjIsNi44NS0uNjgsMS4wOC0yLjA2LDMuMTItMi43Niw0LjE1LDEuMzUtMi40Mi0zLjktOC42Ni0zLjktOC42NiwxLTEuMDUsMi4wNy0xLjgzLDMuNDQtMi4zM1ptLTcuNzcsLjA3YzEuMjksLjUyLDIuMTgsMS4xOSwyLjk0LDIuMTgsMCwwLTQuODQsNS4xNS00Ljg5LDcuNDItLjY3LTEuMDctMS4wOS0xLjUyLTEuNzEtMi43NiwuNTEtMS43NCwxLjk3LTUuNTUsMy42Ny02Ljg0Wm0tMS45Ni0uOTJjLS4zLC4xMi0yLjMsMS4wMS01LjQsMy4zNkMxLjc0LDYuOTksMS4zMiw3LjUsMS4yNCw3Ljc5LC40MiwyLjI3LDYuMjcsMCw5Ljk0LDEuNVpNMS44NCw5LjY5Yy4wOS0uMywuNTctMS44NCwzLjQzLTQsMy4yNy0yLjUsNS41MS0zLjU3LDUuNTktMy42LTEuODEsMS4zNy0zLjAzLDQuOTMtMy41OCw2Ljc5LS40MSwxLjA1LTEuNTgsMi43Mi0yLjE0LDUuMzYtMS45My0xLjQ0LTIuODItMy4wNi0zLjMtNC41NFptMTMuMTEsMTQuOTFjLS42MS0yLjQzLTguOTUtOS41MS04Ljk1LTkuNTEsLjU4LTIuNzIsMS4zLTMuMTQsMS43MS00LjM0LDIuNjEsNC43Nyw3LjEyLDkuNjgsNy4yNCwxMy44NFptLTQuMzQtMTEuMzVjLjA1LTIuMzYsNC45Mi03Ljg0LDQuOTItNy44NCwxLjc0LDIuNzUsMi42OSw0LjAyLDMuMyw1LjI5LDIuMjcsNC43OC0xLjYyLDQuMzctMi45NywxMi43LTEuMDItMy41Ny0zLjEyLTYuMTgtNS4yNC0xMC4xNVptNS45OCwxMS4xMWMxLjUyLTcuNTcsNC4yNy05Ljk3LDYuODItMTQuMjcsMS4wMywxLjcyLDEuNCwyLjk5LDEuODgsNS4zLTMuNTcsMy41NS04LjA1LDYuMjYtOC43LDguOTdabTkuNTctOS43N2MtLjQ3LTIuMzEtMS4wOC0zLjkxLTIuMTEtNS42NC0xLjItNC42NS0zLjA0LTYuNC0zLjM3LTYuNjgsMy4zNywxLjk1LDcuNzksNC4xMyw5LjA3LDcuMTctLjUyLDEuNzYtMS45MSwzLjQ5LTMuNTksNS4xNVptMy45Ni02LjQyYy0xLjI2LTIuOTktNS40OS00LjcxLTguODItNi42NCw0LjYyLTEuOTgsOS41NCwyLjA3LDguODIsNi42NFoiLz48cGF0aCBjbGFzcz0iZCIgZD0iTTE1LjMyLDYuMjRjMCwxLjM3LS44NywyLjY1LTEuMDYsMy4wMS0zLjIyLDQuNDgtLjYsNy4xMiwxLjA1LDExLjE5LDUuMDctOC44MSwyLjMxLTYuNTQsMC0xNC4yWm0uMDgsNy40OWMtLjQ4LC45Mi0uNjksMi4xNi0uNjYsMy4zNy0uOTMtMS45My0xLjczLTMuNTEtLjA1LTUuODgsLjEzLS4yNCwuNjktMS4wNywuNjktMS45NiwxLjM5LDQuNjEsMi45OCwzLjc3LC41OCw4LjE3LC4xMS0xLjM1LS4wOC0yLjc2LS41Ni0zLjdaIi8+PC9nPjwvZz48L2c+PC9zdmc+';
 
@@ -240,54 +399,130 @@
      i18n
      ═══════════════════════════════════════════════════════════════════════ */
 
-  const LANG = (document.documentElement.lang || navigator.language || 'en').slice(0, 2).toLowerCase();
+  const LANG = (document.documentElement?.lang || (document.cookie.match(/(?:^|;\s*)lang=([a-z]{2})/i) || [])[1] || navigator.language || 'en').slice(0, 2).toLowerCase();
   const STRINGS = {
     en: {
+      copyDiagnostics: 'Copy diagnostics', diagnosticsHint: 'Copy technical loading diagnostics. Account details, post content, URLs and credentials are excluded.',
+      diagnosticsCopied: 'Diagnostics copied', diagnosticsDownloaded: 'Diagnostics downloaded',
+      homePayloadUnsupported: 'X returned a feed response this version cannot read. Open ? → Copy diagnostics and send the report.',
+      homeRequestUnreadable: 'Could not capture the feed request format. Open ? → Copy diagnostics and send the report.',
+      homeRequestMissing: 'A native feed request was found, but its recorded URL has no request parameters. Open ? → Copy diagnostics and send the report.',
+      items: 'items', text: 'Text', textToggle: 'Show card captions (T)', quote: 'Quoted post', quoteUnavailable: 'Quoted post unavailable',
+      showMore: 'Show more', showLess: 'Show less', collapsePost: 'Collapse this post’s media', expandPost: 'Expand this post’s media',
+      textPost: 'Text post',
+      home: 'Home', forYou: 'For you', following: 'Following', refresh: 'Refresh feed',
+      homeHint: 'Posts from this feed, in feed order. Reading progress is not saved.',
+      feedSparse: 'Recent pages added very few visible items. Automatic loading is paused.',
+      feedRepeating: 'This feed is repeating pages. Automatic loading is paused.',
+      homeUnavailable: 'Could not read this feed. Close the gallery, open that feed in X, scroll once, then try Gallery again.',
       tab: 'Gallery', photos: 'media', posts: 'posts', videos: 'Videos', popular: 'Popular', recent: 'Most recent',
       sortBy: 'Sort by', columns: 'Columns', fewer: 'Fewer columns', more: 'More columns',
       hideDups: 'Hide duplicates', hidden: 'hidden', download: 'Download', open: 'Open post',
-      copy: 'Copy', copying: 'Copying…', copied: 'Copied', copyFailed: 'Could not copy photo',
-      loading: 'Loading…', end: 'You’ve seen it all', empty: 'No photos yet', retry: 'Retry',
+      copy: 'Copy', copyFull: 'Copy image at full resolution', copying: 'Copying…', copied: 'Copied', copyFailed: 'Could not copy photo',
+      copyPostUrl: 'Copy post URL', postUrlCopied: 'Post URL copied', postUrlCopyFailed: 'Could not copy post URL',
+      copiedLinkSettings: 'Copied link settings', copiedLinkDomain: 'Post URL domain',
+      copiedLinkHint: 'Choose the domain used by Shift+C, for example x.com or fxtwitter.com.',
+      invalidLinkDomain: 'Enter a domain such as fxtwitter.com, without a path or port.',
+      save: 'Save', useXDomain: 'Use x.com', settingsSaved: 'Settings saved', settingsSaveFailed: 'Could not save settings',
+      loading: 'Loading…', end: 'You’ve seen it all', empty: 'No photos yet', emptyFeed: 'No posts yet', retry: 'Retry',
       error: 'Something went wrong', rateLimited: 'X is rate limiting requests. Retrying in',
+      networkError: 'Network request failed. Check your connection and try again.', requestTimeout: 'The request timed out. Try again.',
+      requestCancelled: 'The request was cancelled.', apiRejected: 'X could not complete the request.',
+      likeMissingResult: 'Post data is missing', likeWrongPost: 'The response refers to a different post', likeMissingFlag: 'Like status is missing',
       loadMore: 'Load more', back: 'Back', close: 'Close', prev: 'Previous', next: 'Next',
-      likes: 'Likes', reposts: 'Reposts', views: 'Views', loginRequired: 'Log in to X to use Gallery mode.',
-      noReposts: 'Reposts are never shown in Gallery mode',
+      zoomIn: 'Zoom in', zoomOut: 'Zoom out', zoomFit: 'Fit to window (0)',
+      zoomHint: 'Wheel: zoom · Drag: pan · Double-click: zoom/reset · Shift+wheel: previous/next',
+      like: 'Like', unlike: 'Unlike', checkingLike: 'Checking like status…', savingLike: 'Saving…',
+      likeUnknown: 'Hover or click to check like status', likeStateFailed: 'Could not check like status',
+      likeFailed: 'Could not update like', likeApiMissing: 'Like controls unavailable. Reload X and try again.',
+      likeWait: 'X limited these requests. Try again in', seconds: 's',
+      likedSuccess: 'Liked', unlikedSuccess: 'Like removed',
+      shortcuts: 'Keyboard shortcuts', shortcutLike: 'Like / unlike', shortcutNavigate: 'Previous / next item',
+      shortcutOpen: 'Open selected item', shortcutEnds: 'First / last loaded item', shortcutZoom: 'Zoom in / out (viewer)',
+      shortcutFit: 'Reset zoom (viewer)', shortcutClose: 'Close viewer / gallery',
+      shortcutTarget: 'In the grid, hover or focus a card to select it. Navigating to a video starts playback. In the viewer, shortcuts act on the open item.',
+      chooseItem: 'Select a card with the mouse or arrow keys first.',
+      page: 'Page', progressHint: 'Your position is saved automatically for this artist across tabs and sessions.',
+      startOver: 'Start from beginning', startOverHint: 'Clear this artist’s saved position and load the first page.',
+      resumed: 'Resumed saved page', progressFailed: 'Could not save your reading position.',
+      likes: 'Likes', comments: 'Comments', openComments: 'Open comments in a new tab', reposts: 'Reposts', views: 'Views', loginRequired: 'Log in to X to use Gallery mode.',
+      noReposts: 'Profile media sources show the author’s own posts; Feed also includes reposts.',
       layoutMasonry: 'Masonry', layoutRows: 'Aligned rows', groupByMonth: 'Group by month',
       apiStatus: 'Last API response', apiWaiting: 'No responses yet', apiReceived: 'Received',
       apiLimit: 'Request limit', apiRemaining: 'Remaining', apiReset: 'Limit resets',
       apiRetry: 'Scheduled retry', apiMissing: 'Not provided',
-      source: 'Source', sourceAuto: 'Auto', sourceMedia: 'Media', sourcePosts: 'Posts',
+      apiRetryAfter: 'Server retry delay', artistFeed: 'Artist feed',
+      source: 'Source', sourceAuto: 'Auto', sourceMedia: 'Media', sourcePosts: 'Posts', sourceFeed: 'Feed', feedOrder: 'Native feed order, including reposts',
+      reposted: 'Reposted', groupPosition: 'Item in this post', hidePostDrawer: 'Hide post drawer (I)', showPostDrawer: 'Show post drawer (I)', togglePostDrawer: 'Toggle post drawer (viewer)',
       mediaRecentOnly: 'Media source supports Most recent only',
       multiMedia: 'Multiple media per post', multiAll: 'Show all separately', multiVertical: 'Collapse vertical sets', multiCollapse: 'Collapse all',
       replies: 'Replies', repliesAll: 'Show all', repliesThreads: 'Own threads only', repliesNone: 'Hide all',
       sound: 'Sound', soundOn: 'Sound on', soundOff: 'Muted', seek: 'Seek',
       volume: 'Volume', mute: 'Mute', unmute: 'Unmute', search: 'Search image',
       searchHint: 'Reverse image search on IQDB (opens in a background tab)',
-      about: 'About this extension', aboutTagline: 'Every photo and video of a profile in one full-screen gallery.',
+      about: 'About this extension', aboutTagline: 'Photos, videos, posts and quotes from profiles and home feeds in one full-screen gallery.',
       version: 'Version', updated: 'Updated', github: 'GitHub repository', issues: 'Report an issue',
     },
     ru: {
+      copyDiagnostics: 'Скопировать диагностику', diagnosticsHint: 'Скопировать техническую диагностику загрузки. Данные аккаунтов, содержимое постов, ссылки и данные входа исключены.',
+      diagnosticsCopied: 'Диагностика скопирована', diagnosticsDownloaded: 'Диагностика скачана',
+      homePayloadUnsupported: 'X вернул ленту в неподдерживаемом формате. Открой ? → Скопировать диагностику и отправь отчёт.',
+      homeRequestUnreadable: 'Не удалось прочитать формат запроса ленты. Открой ? → Скопировать диагностику и отправь отчёт.',
+      homeRequestMissing: 'Запрос ленты найден, но в сохранённом URL нет его параметров. Открой ? → Скопировать диагностику и отправь отчёт.',
+      items: 'элементов', text: 'Текст', textToggle: 'Показывать подписи карточек (T)', quote: 'Цитируемый пост', quoteUnavailable: 'Цитируемый пост недоступен',
+      showMore: 'Показать ещё', showLess: 'Свернуть', collapsePost: 'Свернуть медиа этого поста', expandPost: 'Развернуть медиа этого поста',
+      textPost: 'Текстовый пост',
+      home: 'Главная', forYou: 'Для вас', following: 'Подписки', refresh: 'Обновить ленту',
+      homeHint: 'Посты в порядке ленты. Позиция просмотра не сохраняется.',
+      feedSparse: 'На последних страницах мало новых видимых элементов. Автозагрузка приостановлена.',
+      feedRepeating: 'Лента повторяет страницы. Автозагрузка приостановлена.',
+      homeUnavailable: 'Не удалось прочитать ленту. Закрой галерею, открой эту ленту в X, прокрути её и снова открой галерею.',
       tab: 'Галерея', photos: 'медиа', posts: 'постов', videos: 'Видео', popular: 'Популярные', recent: 'Сначала новые',
       sortBy: 'Сортировка', columns: 'Колонки', fewer: 'Меньше колонок', more: 'Больше колонок',
       hideDups: 'Скрывать дубликаты', hidden: 'скрыто', download: 'Скачать', open: 'Открыть пост',
-      copy: 'Скопировать', copying: 'Копирование…', copied: 'Скопировано', copyFailed: 'Не удалось скопировать фото',
-      loading: 'Загрузка…', end: 'Это всё', empty: 'Фото пока нет', retry: 'Повторить',
+      copy: 'Скопировать', copyFull: 'Скопировать изображение в полном разрешении', copying: 'Копирование…', copied: 'Скопировано', copyFailed: 'Не удалось скопировать фото',
+      copyPostUrl: 'Скопировать ссылку на пост', postUrlCopied: 'Ссылка на пост скопирована', postUrlCopyFailed: 'Не удалось скопировать ссылку на пост',
+      copiedLinkSettings: 'Настройки копирования ссылок', copiedLinkDomain: 'Домен ссылки на пост',
+      copiedLinkHint: 'Выбери домен для Shift+C, например x.com или fxtwitter.com.',
+      invalidLinkDomain: 'Введи домен, например fxtwitter.com, без пути и порта.',
+      save: 'Сохранить', useXDomain: 'Использовать x.com', settingsSaved: 'Настройки сохранены', settingsSaveFailed: 'Не удалось сохранить настройки',
+      loading: 'Загрузка…', end: 'Это всё', empty: 'Фото пока нет', emptyFeed: 'Постов пока нет', retry: 'Повторить',
       error: 'Что-то пошло не так', rateLimited: 'X ограничил частоту запросов. Повтор через',
+      networkError: 'Не удалось выполнить сетевой запрос. Проверь соединение и попробуй снова.', requestTimeout: 'Время ожидания запроса истекло. Попробуй снова.',
+      requestCancelled: 'Запрос отменён.', apiRejected: 'X не смог выполнить запрос.',
+      likeMissingResult: 'Нет данных поста', likeWrongPost: 'В ответе указан другой пост', likeMissingFlag: 'Нет данных о лайке',
       loadMore: 'Загрузить ещё', back: 'Назад', close: 'Закрыть', prev: 'Предыдущее', next: 'Следующее',
-      likes: 'Лайки', reposts: 'Репосты', views: 'Просмотры', loginRequired: 'Войдите в X, чтобы использовать галерею.',
-      noReposts: 'Репосты в галерее никогда не показываются',
+      zoomIn: 'Приблизить', zoomOut: 'Отдалить', zoomFit: 'Вписать в окно (0)',
+      zoomHint: 'Колесо: масштаб · Перетаскивание: перемещение · Двойной клик: масштаб/сброс · Shift+колесо: назад/вперёд',
+      like: 'Нравится', unlike: 'Убрать лайк', checkingLike: 'Проверяем лайк…', savingLike: 'Сохраняем…',
+      likeUnknown: 'Наведи или нажми, чтобы проверить лайк', likeStateFailed: 'Не удалось проверить лайк',
+      likeFailed: 'Не удалось изменить лайк', likeApiMissing: 'Лайки недоступны. Перезагрузи X и попробуй снова.',
+      likeWait: 'X ограничил эти запросы. Попробуй через', seconds: 'с',
+      likedSuccess: 'Лайк поставлен', unlikedSuccess: 'Лайк убран',
+      shortcuts: 'Горячие клавиши', shortcutLike: 'Поставить / убрать лайк', shortcutNavigate: 'Предыдущий / следующий элемент',
+      shortcutOpen: 'Открыть выбранный элемент', shortcutEnds: 'Первый / последний загруженный элемент', shortcutZoom: 'Приблизить / отдалить (просмотр)',
+      shortcutFit: 'Сбросить масштаб (просмотр)', shortcutClose: 'Закрыть просмотр / галерею',
+      shortcutTarget: 'В сетке наведи мышь на карточку или выбери её клавиатурой. Переход к видео запускает воспроизведение. В просмотре клавиши действуют на открытое медиа.',
+      chooseItem: 'Сначала выбери карточку мышью или стрелками.',
+      page: 'Страница', progressHint: 'Позиция для этого автора сохраняется между вкладками и сессиями.',
+      startOver: 'С начала', startOverHint: 'Сбросить позицию для этого автора и загрузить первую страницу.',
+      resumed: 'Сохранённая страница восстановлена', progressFailed: 'Не удалось сохранить позицию просмотра.',
+      likes: 'Лайки', comments: 'Комментарии', openComments: 'Открыть комментарии в новой вкладке', reposts: 'Репосты', views: 'Просмотры', loginRequired: 'Войди в X, чтобы использовать галерею.',
+      noReposts: 'Медиа-источники профиля показывают посты автора; источник «Лента» включает и репосты.',
       layoutMasonry: 'Плитка', layoutRows: 'Ровные ряды', groupByMonth: 'По месяцам',
       apiStatus: 'Последний ответ API', apiWaiting: 'Ответов пока нет', apiReceived: 'Получен',
       apiLimit: 'Лимит запросов', apiRemaining: 'Осталось', apiReset: 'Сброс лимита',
       apiRetry: 'Повтор назначен', apiMissing: 'Не передано',
-      source: 'Источник', sourceAuto: 'Авто', sourceMedia: 'Медиа', sourcePosts: 'Посты',
+      apiRetryAfter: 'Задержка перед повтором', artistFeed: 'Лента автора',
+      source: 'Источник', sourceAuto: 'Авто', sourceMedia: 'Медиа', sourcePosts: 'Посты', sourceFeed: 'Лента', feedOrder: 'Порядок ленты, включая репосты',
+      reposted: 'Репост', groupPosition: 'Элемент в этом посте', hidePostDrawer: 'Скрыть панель поста (I)', showPostDrawer: 'Показать панель поста (I)', togglePostDrawer: 'Панель поста (просмотр)',
       mediaRecentOnly: 'Для источника «Медиа» доступна только сортировка «Сначала новые»',
       multiMedia: 'Множество медиа в посте', multiAll: 'Показывать все отдельно', multiVertical: 'Схлопывать вертикальные', multiCollapse: 'Схлопывать все',
       replies: 'Ответы', repliesAll: 'Показывать все', repliesThreads: 'Только свои треды', repliesNone: 'Скрывать все',
       sound: 'Звук', soundOn: 'Звук включён', soundOff: 'Без звука', seek: 'Перемотка',
       volume: 'Громкость', mute: 'Выключить звук', unmute: 'Включить звук', search: 'Найти похожие',
       searchHint: 'Поиск по картинке на IQDB (откроется в фоновой вкладке)',
-      about: 'Об этом расширении', aboutTagline: 'Все фото и видео профиля в одной полноэкранной галерее.',
+      about: 'Об этом расширении', aboutTagline: 'Фото, видео, посты и цитаты профилей и главной ленты в полноэкранной галерее.',
       version: 'Версия', updated: 'Обновлено', github: 'Репозиторий на GitHub', issues: 'Сообщить о проблеме',
     },
   };
@@ -315,13 +550,97 @@
       } catch { return fallback; }
     },
     set(key, value) {
-      try { GM.setValue ? GM.setValue(key, value) : localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore */ }
+      try { GM.setValue ? GM.setValue(key, value) : localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
     },
   };
 
+  // Credentials stay in memory; only stable viewer IDs may be used in checkpoint keys.
+  const ViewerSession = {
+    signature: null, session: null, onChange: null,
+    current() {
+      const cookie = document.cookie || '';
+      const account = (cookie.match(/(?:^|;\s*)twid=([^;]+)/) || [])[1] || '';
+      const csrf = (cookie.match(/(?:^|;\s*)ct0=([^;]+)/) || [])[1] || '';
+      const acting = new URL(location.href).searchParams.get('actAsUserId') || '';
+      const signature = JSON.stringify([account, acting, csrf]);
+      if (signature !== this.signature) {
+        let viewer = null;
+        try {
+          const id = decodeURIComponent(account).match(/^u=(\d+)$/)?.[1];
+          if (id && csrf && (!acting || /^\d+$/.test(acting))) viewer = `${id}:${acting || id}`;
+        } catch { /* Unknown identity must never share saved content or mutation state. */ }
+        const previous = this.session;
+        this.signature = signature;
+        this.session = Object.freeze({ viewer });
+        if (previous) this.onChange?.();
+      }
+      return this.session;
+    },
+  };
+
+  // One page per viewer, artist and source. Unowned v1 checkpoints are never restored.
+  const ReadingProgress = {
+    key(userId, source = '', session = ViewerSession.current()) {
+      return session.viewer ? `xg.reading.v2.${session.viewer}.${source === 'feed' ? 'feed.' : ''}${userId}` : null;
+    },
+    load(userId, source = '', session = ViewerSession.current()) {
+      const key = this.key(userId, source, session);
+      if (!key || session !== ViewerSession.current()) return null;
+      const raw = storage.get(key, null);
+      if (!raw || raw.version !== 2 || raw.viewer !== session.viewer || String(raw.userId) !== String(userId) || !raw.page) return null;
+      const page = raw.page, feed = source === 'feed';
+      if ((page.source === 'feed') !== feed || !['media', 'originals', 'feed'].includes(page.source) || !['recent', 'popular'].includes(page.sort)
+        || !['auto', 'media', 'originals', 'feed'].includes(page.sourceChoice)
+        || (feed && (page.sort !== 'recent' || page.sourceChoice !== 'feed')) || (!feed && page.sourceChoice === 'feed')
+        || !Number.isInteger(page.number) || page.number < 1 || !Array.isArray(page.tweets)
+        || !page.tweets.length || page.tweets.length > 200
+        || ![page.inputCursor, page.nextCursor].every((c) => c === null || typeof c === 'string')) return null;
+      const tweets = [];
+      for (const tweet of page.tweets) {
+        if (!tweet || typeof tweet.id !== 'string' || typeof tweet.text !== 'string'
+          || !Array.isArray(tweet.media) || (!feed && !tweet.media.length) || tweet.isRetweet
+          || (!feed && tweet.userId && String(tweet.userId) !== String(userId))) return null;
+        const createdAt = new Date(tweet.createdAt);
+        if (!Number.isFinite(createdAt.getTime()) || tweet.media.some((m) => !m || !['photo', 'video', 'gif'].includes(m.kind)
+          || !(m.w > 0) || !(m.h > 0) || typeof m.base !== 'string')) return null;
+        // Cached likes are not authoritative in a later session; use the normal lazy hover/click check.
+        tweets.push({ ...tweet, createdAt, liked: null, media: tweet.media.map((m) => ({ ...m })) });
+      }
+      return { ...raw, page: { ...page, tweets } };
+    },
+    save(userId, record, session = ViewerSession.current()) {
+      const key = this.key(userId, record.page?.source, session);
+      if (!key || session !== ViewerSession.current()) return false;
+      const previous = storage.get(key, null);
+      // An idle/closing tab must not overwrite newer activity or a reset made in another tab.
+      if (previous?.updatedAt > record.updatedAt) return true;
+      try { return storage.set(key, JSON.parse(JSON.stringify({ ...record, version: 2, viewer: session.viewer }))) !== false; } catch { return false; }
+    },
+    clear(userId, source = '', session = ViewerSession.current()) {
+      const key = this.key(userId, source, session);
+      if (!key || session !== ViewerSession.current()) return false;
+      return storage.set(key, { version: 2, viewer: session.viewer, userId: String(userId), updatedAt: Date.now(), cleared: true }) !== false;
+    },
+  };
+
+  function normalizePostLinkDomain(value) {
+    const input = String(value ?? '').trim();
+    if (!input) return 'x.com';
+    if (/[\\\s?#@]/.test(input)) return '';
+    try {
+      const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(input) ? input : `https://${input}`);
+      const host = url.hostname.replace(/\.$/, '');
+      if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.port
+        || url.pathname !== '/' || !host.includes('.') || host.length > 253
+        || !host.split('.').every(part => /^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?$/i.test(part))) return '';
+      return host;
+    } catch { return ''; }
+  }
+
   const settings = Object.assign({}, DEFAULT_SETTINGS, storage.get(SETTINGS_KEY, {}));
-  if (!['auto', 'media', 'originals'].includes(settings.source)) settings.source = 'auto';
-  if (settings.source === 'media') settings.sort = 'recent';
+  settings.copyPostDomain = normalizePostLinkDomain(settings.copyPostDomain) || DEFAULT_SETTINGS.copyPostDomain;
+  if (!['auto', 'media', 'originals', 'feed'].includes(settings.source)) settings.source = 'auto';
+  if (['media', 'feed'].includes(settings.source)) settings.sort = 'recent';
   if (!['all', 'vertical', 'collapse'].includes(settings.multiMedia)) settings.multiMedia = 'all';
   if (!['all', 'threads', 'none'].includes(settings.replies)) settings.replies = 'all';
   if (!(settings.volume >= 0 && settings.volume <= 1)) settings.volume = DEFAULT_SETTINGS.volume;
@@ -337,8 +656,14 @@
   function formatCount(n) {
     n = Number(n) || 0;
     if (n < 1000) return String(n);
-    if (n < 1e6) return `${(n / 1e3).toFixed(n < 1e4 ? 1 : 0).replace(/\.0$/, '')}K`;
-    return `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
+    return compactCountFmt.format(n);
+  }
+  const compactCountFmt = new Intl.NumberFormat(LANG === 'ru' ? 'ru' : 'en', { notation: 'compact', maximumFractionDigits: 1 });
+
+  function commentCountMarkup(tweet) {
+    if (!Number.isFinite(tweet.replyCount) || tweet.replyCount < 0) return '';
+    const label = escapeHtml(`${T.comments}: ${tweet.replyCount}`);
+    return `<a class="xg-comments" href="${escapeHtml(postLink(tweet.url))}" target="_blank" rel="noopener noreferrer" title="${label} · ${escapeHtml(T.openComments)} (C)" aria-label="${label} · ${escapeHtml(T.openComments)}" aria-keyshortcuts="C">${ICONS.comment}<span>${formatCount(tweet.replyCount)}</span></a>`;
   }
 
   const dateLocale = LANG === 'ru' ? 'ru' : 'en';
@@ -353,8 +678,12 @@
   const monthLabel = (d) => { const s = Number.isNaN(d.getTime()) ? '—' : monthFmt.format(d); return s.charAt(0).toUpperCase() + s.slice(1); };
 
   const ICONS = {
+    link: '<svg viewBox="0 0 24 24"><path d="M10.6 13.4a1 1 0 0 0 1.4 0l4-4a3 3 0 0 0-4.2-4.2L9.7 7.3 8.3 5.9l2.1-2.1a5 5 0 0 1 7.1 7.1l-4.1 4a3 3 0 0 1-4.2 0l1.4-1.5zm2.8-2.8a1 1 0 0 0-1.4 0l-4 4a3 3 0 1 0 4.2 4.2l2.1-2.1 1.4 1.4-2.1 2.1a5 5 0 0 1-7.1-7.1l4.1-4a3 3 0 0 1 4.2 0l-1.4 1.5z"/></svg>',
+    quote: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M5 4h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-7l-5 4v-4H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zm0 2a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h4v2l2.4-2H19a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1H5zm2 3h4v4H8v2H6v-3l1-3zm7 0h4v4h-3v2h-2v-3l1-3z"/></svg>',
+    comment: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-9 9c0 2.1.72 4.03 1.93 5.56L3.5 21l4.1-1.05A9 9 0 1 0 12 3Zm0 2a7 7 0 1 1-3.86 12.84l-.37-.24-1.84.47.6-1.43-.4-.47A7 7 0 0 1 12 5Z"/></svg>',
     back: '<svg viewBox="0 0 24 24"><path d="M7.414 13l5.043 5.04-1.414 1.42L3.586 12l7.457-7.46 1.414 1.42L7.414 11H21v2H7.414z"/></svg>',
     close: '<svg viewBox="0 0 24 24"><path d="M10.59 12L4.54 5.96l1.42-1.42L12 10.59l6.04-6.05 1.42 1.42L13.41 12l6.05 6.04-1.42 1.42L12 13.41l-6.04 6.05-1.42-1.42L10.59 12z"/></svg>',
+    heartFilled: '<svg viewBox="0 0 24 24"><path d="M20.884 13.19c-1.351 2.48-4.001 5.12-8.379 7.67l-.503.3-.504-.3c-4.379-2.55-7.029-5.19-8.382-7.67-1.36-2.5-1.41-4.86-.514-6.67.887-1.79 2.647-2.91 4.601-3.01 1.651-.09 3.368.56 4.798 2.01 1.429-1.45 3.146-2.1 4.796-2.01 1.954.1 3.714 1.22 4.601 3.01.896 1.81.846 4.17-.514 6.67z"/></svg>',
     heart: '<svg viewBox="0 0 24 24"><path d="M16.697 5.5c-1.222-.06-2.679.51-3.89 2.16l-.805 1.09-.806-1.09C9.984 6.01 8.526 5.44 7.304 5.5c-1.243.07-2.349.78-2.91 1.91-.552 1.12-.633 2.78.479 4.82 1.074 1.97 3.257 4.27 7.129 6.61 3.87-2.34 6.052-4.64 7.126-6.61 1.111-2.04 1.03-3.7.477-4.82-.561-1.13-1.666-1.84-2.908-1.91zm4.187 7.69c-1.351 2.48-4.001 5.12-8.379 7.67l-.503.3-.504-.3c-4.379-2.55-7.029-5.19-8.382-7.67-1.36-2.5-1.41-4.86-.514-6.67.887-1.79 2.647-2.91 4.601-3.01 1.651-.09 3.368.56 4.798 2.01 1.429-1.45 3.146-2.1 4.796-2.01 1.954.1 3.714 1.22 4.601 3.01.896 1.81.846 4.17-.514 6.67z"/></svg>',
     repost: '<svg viewBox="0 0 24 24"><path d="M4.5 3.88l4.432 4.14-1.364 1.46L5.5 7.55V16c0 1.1.896 2 2 2H13v2H7.5c-2.209 0-4-1.79-4-4V7.55L1.432 9.48.068 8.02 4.5 3.88zM16.5 6H11V4h5.5c2.209 0 4 1.79 4 4v8.45l2.068-1.93 1.364 1.46-4.432 4.14-4.432-4.14 1.364-1.46 2.068 1.93V8c0-1.1-.896-2-2-2z"/></svg>',
     views: '<svg viewBox="0 0 24 24"><path d="M8.75 21V3h2v18h-2zM18 21V8.5h2V21h-2zM4 21l.004-10h2L6 21H4zm9.248 0v-7h2v7h-2z"/></svg>',
@@ -413,7 +742,18 @@
      ═══════════════════════════════════════════════════════════════════════ */
 
   class ApiError extends Error {
-    constructor(message, { status, retryAt } = {}) { super(message); this.status = status; this.retryAt = retryAt; }
+    constructor(message, { status, retryAt, external = false } = {}) { super(message); this.status = status; this.retryAt = retryAt; this.external = external; }
+  }
+
+  // Raw server/browser messages remain available to the console, but are not UI translations.
+  function userErrorMessage(error) {
+    if (error?.status === 401 || error?.status === 403) return T.loginRequired;
+    if (error?.external) return `${T.apiRejected}${error.status ? ` (HTTP ${error.status})` : ''}`;
+    if (error instanceof ApiError) return error.message || T.error;
+    if (error?.name === 'TimeoutError') return T.requestTimeout;
+    if (error?.name === 'AbortError') return T.requestCancelled;
+    if (/fetch|network|load failed|offline/i.test(error?.message || '')) return T.networkError;
+    return T.error;
   }
 
   const ApiStatus = {
@@ -423,12 +763,14 @@
       const receivedAt = Date.now();
       const reset = response.headers.get('x-rate-limit-reset');
       const resetAt = reset && Number.isFinite(Number(reset)) && Number(reset) > 0 ? Number(reset) * 1000 : null;
+      const retryAfter = response.headers.get('retry-after');
+      const retryAfterAt = retryAfter ? (/^\d+$/.test(retryAfter) ? receivedAt + Number(retryAfter) * 1000 : Date.parse(retryAfter)) : 0;
       this.last = {
         operation, status: response.status, receivedAt,
         limit: response.headers.get('x-rate-limit-limit'),
         remaining: response.headers.get('x-rate-limit-remaining'),
         reset, resetAt, retryAfter: response.headers.get('retry-after'),
-        retryAt: response.status === 429 ? (resetAt > receivedAt ? resetAt : receivedAt + 60_000) : null,
+        retryAt: response.status === 429 ? Math.max(resetAt || 0, retryAfterAt || 0, receivedAt + 60_000) : null,
       };
       this.onChange?.();
       return this.last;
@@ -452,13 +794,13 @@
     async resolve() {
       const mainUrl = this.mainBundleUrl();
       const cached = storage.get(QUERY_IDS_KEY, null);
-      if (cached && cached.mainUrl === mainUrl && cached.ids) return { ...DEFAULT_QUERY_IDS, ...cached.ids };
+      if (cached && cached.mainUrl === mainUrl && cached.ids && LIKE_OPERATIONS.every((op) => cached.ids[op])) return { ...DEFAULT_QUERY_IDS, ...cached.ids };
       if (!mainUrl) return { ...DEFAULT_QUERY_IDS };
-      const text = await (await fetch(mainUrl)).text();
+      const text = await (await fetch(mainUrl, { signal: AbortSignal.timeout(20_000) })).text();
       const ids = {};
       const re = /queryId:"([\w-]+)",operationName:"(\w+)"/g;
       let m;
-      while ((m = re.exec(text))) if (m[2] in DEFAULT_QUERY_IDS) ids[m[2]] = m[1];
+      while ((m = re.exec(text))) if (m[2] in DEFAULT_QUERY_IDS || LIKE_OPERATIONS.includes(m[2])) ids[m[2]] = m[1];
       if (Object.keys(ids).length) storage.set(QUERY_IDS_KEY, { mainUrl, ids, at: Date.now() });
       return { ...DEFAULT_QUERY_IDS, ...ids };
     },
@@ -466,14 +808,171 @@
 
   const csrfToken = () => (document.cookie.match(/(?:^|;\s*)ct0=([^;]+)/) || [])[1] || '';
 
-  async function gql(operation, variables, features, fieldToggles, { retried = false } = {}) {
-    const ids = await QueryIds.get();
-    const params = new URLSearchParams({ variables: JSON.stringify(variables), features: JSON.stringify(features) });
+  // X's new Relay frontend uses api.x.com, camelCase variables and fresh transaction IDs.
+  // Mutation IDs below come from successful requests; the read ID is verified in X's current bundle.
+  const XWEB_QUERY_IDS = {
+    FavoriteTweet: 'gWHQmsY1Atd_XuOoMR2v5A',
+    likeButtonControlUnfavoriteMutation: 'jd_5MSDRzKH4MJ3c4BmrqQ',
+    TweetResultByRestId: 'hFiWoIcIn2olYvlMWM62Bg',
+  };
+  const XWEB_READ_PROVIDERS = [
+    'xclientsfeaturesappviewerisloggedinrelayprovider', 'replydownvoteenabledrelayprovider',
+    'xclientsfeaturestranslationgroktranslatedpostenabledrelayprovider', 'postctafetchenabledrelayprovider',
+    'xclientsfeaturestweetcomponentsgrokanalyzepostrelayprovider', 'xclientsfeaturestranslationnoteautotranslationenabledrelayprovider',
+    'liveeventpostcontextenabledrelayprovider', 'xclientsfeaturestweetsportspostcontextenabledrelayprovider',
+  ];
+
+  function xwebAssetUrl(value, base = location.href) {
+    try {
+      const url = new URL(value, base);
+      return url.origin === 'https://abs.twimg.com' && /^\/x-web\/x-web\/(?:assets\/)?[\w-]+\.js$/.test(url.pathname) ? url.href : null;
+    } catch { return null; }
+  }
+
+  function inspectXWebBundle(text, url) {
+    const ids = {}, providers = {}, dependencies = [];
+    // Relay artifacts use backticks and params.id/name, rather than queryId/operationName.
+    const requests = /params\s*:\s*\{\s*id\s*:\s*["'`]([\w-]+)["'`]\s*,\s*metadata\s*:\s*\{[^}]*\}\s*,\s*name\s*:\s*["'`](\w+)["'`]/g;
+    for (const match of text.matchAll(requests)) {
+      if (!(match[2] in XWEB_QUERY_IDS)) continue;
+      ids[match[2]] = match[1];
+      if (match[2] === 'TweetResultByRestId') {
+        const fields = text.slice(match.index, match.index + 3500).match(/providedVariables\s*:\s*\{([^}]+)\}/)?.[1] || '';
+        for (const key of fields.match(/__relay_internal__pv__\w+(?=\s*:)/g) || []) providers[key] = /loggedin/.test(key);
+      }
+    }
+    for (const match of text.matchAll(/\bfrom\s*["'`]([^"'`]+\.js)["'`]/g)) {
+      const child = xwebAssetUrl(match[1], url); if (child) dependencies.push(child);
+    }
+    // Locate the exported middleware, not the low-level signer factory: X initializes that
+    // factory once, then removes DOM nodes that another initialization would need.
+    let transaction = null;
+    const header = text.indexOf('x-client-transaction-id');
+    if (header >= 0) {
+      const nearby = text.slice(Math.max(0, header - 1000), header);
+      const middleware = [...nearby.matchAll(/function\s+([\w$]+)\([\w$]+\)\s*\{\s*return\s+async\s+function\(/g)].at(-1)?.[1];
+      const initialize = text.slice(header, header + 600).match(/\}\s*\}\s*var\s+[\w$,]+;\s*function\s+([\w$]+)\(\)\s*\{\s*return/)?.[1];
+      const exports = new Map([...text.slice(text.lastIndexOf('export{')).matchAll(/([\w$]+)\s+as\s+([\w$]+)/g)]
+        .map((match) => [match[1], match[2]]));
+      const moduleUrl = xwebAssetUrl(url);
+      if (moduleUrl && exports.has(middleware) && exports.has(initialize)) {
+        transaction = { url: moduleUrl, middleware: exports.get(middleware), initialize: exports.get(initialize) };
+      }
+    }
+    // The read query may be lazy even when all profile resources have already loaded.
+    const reader = text.indexOf('prefetchTweetResultByRestId');
+    if (reader >= 0) {
+      for (const match of text.slice(reader, reader + 500).matchAll(/import\(\s*["'`]([^"'`]+\.js)["'`]\s*\)/g)) {
+        const child = xwebAssetUrl(match[1], url); if (child) dependencies.push(child);
+      }
+    }
+    return { ids, providers, transaction, dependencies };
+  }
+
+  const XWebApi = {
+    promise: null,
+    transactionPromise: null,
+    signingWarningShown: false,
+    assetUrls() {
+      const urls = [...document.scripts].map((node) => node.src);
+      for (const node of document.querySelectorAll('link[rel="modulepreload"][href]')) urls.push(node.href);
+      if (typeof performance !== 'undefined') for (const entry of performance.getEntriesByType('resource')) urls.push(entry.name);
+      return [...new Set(urls.map((url) => xwebAssetUrl(url)).filter(Boolean))];
+    },
+    active() { return this.assetUrls().length > 0; },
+    get() { return this.promise ??= this.resolve().catch((error) => { this.promise = null; throw error; }); },
+    invalidate() { this.promise = null; this.transactionPromise = null; },
+    async resolve() {
+      const result = { ids: { ...XWEB_QUERY_IDS }, providers: Object.fromEntries(XWEB_READ_PROVIDERS.map((name) =>
+        [`__relay_internal__pv__${name}`, /loggedin/.test(name)])), transaction: null };
+      const queue = this.assetUrls();
+      const seen = new Set();
+      let readVerified = false;
+      // Public static bundles only, once per page. This never enumerates posts or sends account data.
+      while (queue.length && seen.size < 40) {
+        const batch = [];
+        while (queue.length && batch.length < 4 && seen.size < 40) {
+          const url = queue.shift(); if (seen.has(url)) continue;
+          seen.add(url); batch.push(url);
+        }
+        const loaded = await Promise.allSettled(batch.map(async (url) => {
+          const response = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(8000) });
+          if (!response.ok) throw new Error('Bundle unavailable');
+          return inspectXWebBundle(await response.text(), url);
+        }));
+        for (const entry of loaded) {
+          if (entry.status !== 'fulfilled') continue;
+          const parsed = entry.value;
+          Object.assign(result.ids, parsed.ids);
+          if (parsed.ids.TweetResultByRestId) {
+            readVerified = true;
+            if (Object.keys(parsed.providers).length) result.providers = parsed.providers;
+          }
+          if (parsed.transaction) result.transaction = parsed.transaction;
+          // Prefer direct imports over unrelated resources already in the browser's performance log.
+          queue.unshift(...parsed.dependencies.filter((url) => !seen.has(url)));
+        }
+        if (result.transaction && readVerified) break;
+      }
+      return result;
+    },
+    importModule(url) { return import(url); },
+    async loadTransaction(config) {
+      const target = config.transaction;
+      if (!target || !xwebAssetUrl(target.url)) return null;
+      const module = await this.importModule(target.url);
+      if (typeof module[target.initialize] !== 'function' || typeof module[target.middleware] !== 'function') return null;
+      module[target.initialize](); // X's initializer is idempotent; use the page's existing module state.
+      const middleware = module[target.middleware](() => true);
+      if (typeof middleware !== 'function') return null;
+      return async (url, method) => {
+        // The continuation only extracts a header. It never sends or retries a request.
+        const headers = await middleware({ url: new URL(url), method, headers: new Headers() }, (request) => request.headers);
+        return new Headers(headers).get('x-client-transaction-id');
+      };
+    },
+    async transaction(url, method, config) {
+      // X's native wrapper catches signer errors and continues the request (with an error
+      // marker header). Discovery/import errors must likewise not block a gallery action.
+      let timer;
+      try {
+        this.transactionPromise ??= this.loadTransaction(config);
+        const value = await Promise.race([
+          this.transactionPromise.then((sign) => sign ? sign(url, method) : null),
+          new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Transaction header timeout')), 4000); }),
+        ]);
+        return typeof value === 'string' && value ? value : null;
+      } catch (error) {
+        if (!this.signingWarningShown) {
+          this.signingWarningShown = true;
+          console.warn('[X Gallery] Optional transaction header failed; continuing the API request.', error?.message || String(error));
+        }
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+  };
+
+  async function gql(operation, variables, features, fieldToggles, { retried = false, method = 'GET', strict = false, timeoutMs = 0, xweb = false, viewerSession = ViewerSession.current() } = {}) {
+    const modern = xweb ? await XWebApi.get() : null;
+    const ids = modern ? modern.ids : await QueryIds.get();
+    if (modern && operation === 'TweetResultByRestId') variables = { ...variables, ...modern.providers };
+    if (!ids[operation]) throw new ApiError(T.likeApiMissing);
+    const params = new URLSearchParams({ variables: JSON.stringify(variables) });
+    if (!modern || features) params.set('features', JSON.stringify(features || {}));
     if (fieldToggles) params.set('fieldToggles', JSON.stringify(fieldToggles));
-    const url = `${location.origin}/i/api/graphql/${ids[operation]}/${operation}?${params}`;
+    const base = modern ? 'https://api.x.com/graphql' : `${location.origin}/i/api/graphql`;
+    const url = `${base}/${ids[operation]}/${operation}${method === 'GET' ? `?${params}` : ''}`;
+    const transaction = modern ? await XWebApi.transaction(url, method, modern) : null;
+    if (viewerSession !== ViewerSession.current()) throw new ApiError(T.requestCancelled);
     const res = await fetch(url, {
-      credentials: 'include',
+      credentials: 'include', mode: 'cors', method,
+      ...(method === 'POST' ? { body: JSON.stringify({ variables, queryId: ids[operation], ...(features ? { features } : {}) }) } : {}),
+      ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
       headers: {
+        ...(modern || method === 'POST' ? { 'content-type': 'application/json' } : {}),
+        ...(transaction ? { 'x-client-transaction-id': transaction } : {}),
         authorization: `Bearer ${BEARER}`,
         'x-csrf-token': csrfToken(),
         'x-twitter-auth-type': 'OAuth2Session',
@@ -482,18 +981,29 @@
       },
     });
 
+    if (viewerSession !== ViewerSession.current()) throw new ApiError(T.requestCancelled);
     const apiStatus = ApiStatus.record(operation, res);
     if (res.status === 429) throw new ApiError('rate-limited', { status: 429, retryAt: apiStatus.retryAt });
-    if ((res.status === 404 || res.status === 400) && !retried) {
+    if (method === 'GET' && (res.status === 404 || res.status === 400) && !retried) {
       // Most likely a stale persisted-query id: re-read the bundle and retry once.
-      QueryIds.invalidate();
-      return gql(operation, variables, features, fieldToggles, { retried: true });
+      if (modern) XWebApi.invalidate(); else QueryIds.invalidate();
+      return gql(operation, variables, features, fieldToggles, { retried: true, method, strict, timeoutMs, xweb, viewerSession });
+    }
+    if (method === 'POST' && (res.status === 400 || res.status === 404)) {
+      if (modern) XWebApi.invalidate(); else QueryIds.invalidate();
+    }
+    if (modern && !res.ok) {
+      const detail = await res.json().catch(() => null);
+      const message = detail?.errors?.map((error) => error.message).filter(Boolean).join('; ');
+      throw new ApiError(message || `${T.likeFailed} (HTTP ${res.status})`, { status: res.status, external: Boolean(message) });
     }
     if (res.status === 401 || res.status === 403) throw new ApiError(T.loginRequired, { status: res.status });
     if (!res.ok) throw new ApiError(`${T.error} (HTTP ${res.status})`, { status: res.status });
 
     const json = await res.json();
-    if (!json.data && json.errors?.length) throw new ApiError(json.errors.map((e) => e.message).join('; '));
+    if (viewerSession !== ViewerSession.current()) throw new ApiError(T.requestCancelled);
+    if (json.errors?.some((e) => e.code === 88)) throw new ApiError('rate-limited', { status: 429, retryAt: Math.max(apiStatus.resetAt || 0, Date.now() + 60_000) });
+    if ((strict || !json.data) && json.errors?.length) throw new ApiError(json.errors.map((e) => e.message).join('; '), { external: true });
     return json;
   }
 
@@ -529,7 +1039,7 @@
 
   function parseTimeline(json) {
     // Do not turn a partial/failed response into a successful end of the timeline.
-    if (json?.errors?.length) throw new ApiError(json.errors.map((e) => e.message).join('; ') || T.error);
+    if (json?.errors?.length) throw new ApiError(json.errors.map((e) => e.message).join('; ') || T.error, { external: true });
     const timeline = json?.data?.user?.result?.timeline?.timeline || json?.data?.user?.result?.timeline_v2?.timeline;
     if (!Array.isArray(timeline?.instructions)) throw new ApiError(T.error);
     const tweets = [];
@@ -551,6 +1061,664 @@
     }
     return { tweets, cursor };
   }
+
+  // Home uses the page's own read request rather than a fixed, soon-stale query ID.
+  // Only the latest request template per feed is kept in memory; request headers are never saved.
+  function nativeHomeTabs() {
+    if (!/^\/home\/?$/.test(location.pathname)) return null;
+    for (const tablist of document.querySelectorAll('main [role="tablist"], [data-testid="primaryColumn"] [role="tablist"]')) {
+      const tabs = [...tablist.querySelectorAll('[role="tab"]')].filter((tab) => !tab.classList.contains('xg-tab'));
+      if (tabs.length < 2) continue;
+      // X keeps For you / Following first, before pinned lists; independent of UI language.
+      return { tablist, tabs, feed: tabs[1].getAttribute('aria-selected') === 'true' ? 'following' : 'for-you' };
+    }
+    return null;
+  }
+
+  function nativeArtistTabs() {
+    const profile = location.pathname.split('/')[1];
+    if (!/^[A-Za-z0-9_]{1,15}$/.test(profile || '') || /^(home|explore|notifications|messages|i)$/i.test(profile)) return null;
+    for (const tablist of document.querySelectorAll('main [role="tablist"], [data-testid="primaryColumn"] [role="tablist"]')) {
+      const tab = [...tablist.querySelectorAll('a[role="tab"][href]')].find(tab =>
+        !tab.classList.contains('xg-tab') && tab.getAttribute('href').split(/[?#]/, 1)[0].replace(/\/$/, '').toLowerCase() === `/${profile.toLowerCase()}`);
+      if (tab) return { tabs: [tab], feed: tab.getAttribute('aria-selected') === 'true' ? 'artist' : null };
+    }
+    return null;
+  }
+
+  // Bounded, in-memory diagnostics. Values from posts, cursors and credentials are never retained.
+  const FeedDiagnostics = {
+    events: [], sequence: 0, started: Date.now(),
+    apiUrl(value) {
+      try {
+        const url = new URL(value, location.href);
+        if (!['https://x.com', 'https://twitter.com', 'https://api.x.com'].includes(url.origin)) return null;
+        if (url.origin !== 'https://api.x.com' && !/^\/(?:i\/api\/|graphql\/|[12](?:\.1)?\/)/.test(url.pathname)) return null;
+        if (/(?:favorite|unfavorite|mutation|create|delete|update|send|bookmark|retweet|dm\/|chat|message|inbox|account|auth|login|session|flow|notification|subscription)/i.test(url.pathname)) return null;
+        return url;
+      } catch { return null; }
+    },
+    // Only fixed, public operation names are useful here. URLs can contain arbitrary identifiers.
+    operations: new Set(['HomeTimeline', 'HomeLatestTimeline', 'UserTweets', 'UserMedia', 'UserPhotoTimeline',
+      'UserOriginalsTimeline', 'UserByScreenName', 'TweetResultByRestId']),
+    schemaKeys: new Set(`data home home_timeline_urt home_timeline timeline timeline_response user result results
+      instructions entries entry content item itemContent item_type itemType entryType entryId entry_id items
+      type __typename tweet tweet_results tweet_result quoted_tweet_results quoted_status_result retweeted_status_result
+      retweeted_status_id_str quoted_status_id_str rest_id id id_str user_id_str userId tweetId legacy core user_results
+      globalObjects tweets users full_text text note_tweet note_tweet_results note_tweet_result noteText
+      created_at createdAt screen_name name avatar profile_image_url_https counts perspective favorited liked
+      favorite_count like_count retweet_count reply_count view_count views count media_count conversation_id_str
+      in_reply_to_status_id_str in_reply_to_user_id_str extended_entities entities media media_entities media_entities2
+      media_key media_url_https original_info width height sizes video_info variants bitrate content_type url
+      quoted_tweet quoted_tweet_result details display_text_range is_quote_status isRetweet isRetweetResult
+      cursor cursorType cursor_type value operation bottom top next_cursor previous_cursor
+      addEntries add_entries replaceEntry replace_entry pinEntry pin_entry addToModule add_to_module moduleItems module_items
+      timelineModule timeline_module promotedMetadata promoted_metadata errors code message
+      body bodyEncoding queryId variables features fieldToggles seenTweetIds enableRanking requestContext
+      includePromotedContent withVoice withV2Timeline max_id min_id since_id`.split(/\s+/)),
+    types: new Set(['TimelineAddEntries', 'TimelineAddToModule', 'TimelineReplaceEntry', 'TimelinePinEntry',
+      'TimelineClearCache', 'TimelineTerminateTimeline', 'TimelineShowAlert', 'TimelineTimelineItem',
+      'TimelineTimelineModule', 'TimelineTimelineCursor', 'TimelineTweet', 'TimelineUser', 'Tweet',
+      'TweetWithVisibilityResults', 'TweetUnavailable', 'TweetTombstone', 'User', 'UserUnavailable',
+      'Bottom', 'Top', 'ShowMore', 'Gap']),
+    schemaKey(key) {
+      if (/authorization|cookie|csrf|token|password|secret|credential|email|phone|encrypted/i.test(key)) return '<redacted>';
+      if (/^\d+$/.test(key)) return '<id>';
+      return this.schemaKeys.has(key) ? key : '<field>';
+    },
+    endpoint(value) {
+      const url = this.apiUrl(value);
+      if (!url) return '[not a feed read]';
+      const operation = url.pathname.split('/').pop();
+      return this.operations.has(operation) ? operation : '[other API read]';
+    },
+    // Defense in depth for stored events, console snapshots and final exports. Unknown strings/keys
+    // never survive even when a future caller accidentally supplies an unsanitized response.
+    sanitize(value, depth = 0) {
+      if (depth > 24) return '[budget]';
+      if (value == null || typeof value === 'boolean') return value ?? null;
+      if (typeof value === 'number') return Number.isSafeInteger(value) && value >= 0 && value <= 1e9 ? value : null;
+      if (typeof value === 'string') {
+        if (this.types.has(value) || this.operations.has(value) || this.schemaKeys.has(value) || this.safeWords.has(value)
+          || /^\[(?:string|array):\d{1,9}\]$/.test(value)) return value;
+        if (value.startsWith('$.')) return '$.' + value.slice(2).split('.').slice(0, 24)
+          .map(key => key === '*' ? '*' : this.schemaKey(key)).join('.');
+        return '[redacted]';
+      }
+      if (Array.isArray(value)) return value.slice(0, 100).map(item => this.sanitize(item, depth + 1));
+      if (typeof value !== 'object') return '[redacted]';
+      const result = {};
+      for (const [key, child] of Object.entries(value).slice(0, 100)) {
+        const safe = this.detailKeys.has(key) ? key : this.schemaKey(key);
+        result[safe] = safe === '<redacted>' || this.privateFields.has(key) ? '[redacted]' : this.sanitize(child, depth + 1);
+      }
+      return result;
+    },
+    privateFields: new Set(`rest_id id_str user_id_str userId tweetId screen_name name avatar profile_image_url_https
+      full_text text noteText created_at createdAt url media_url_https value cursor next_cursor previous_cursor
+      seenTweetIds conversation_id_str in_reply_to_status_id_str in_reply_to_user_id_str
+      quoted_status_id_str retweeted_status_id_str`.split(/\s+/)),
+    detailKeys: new Set(`ms event feed activeFeed endpoint method transport matchedHome nativeTabs queryKeys id
+      schema root timelines sampleTweet errorCodes path count length sample keys truncated errorType status frames line column
+      source reason recovered hasVariables hasFeatures posts hasCursor stats currentAccount code readable payload
+      beforeDocumentReady attempt seenTweetIdsCount filters replies videos duplicates columns loadedItems
+      receivedPosts repeatedPosts newPosts addedItems visibleAdded totalItems visibleItems hasNextCursor cursorChanged
+      repeatedCursor emptyPages recentVisibleAdded paused ended pages tweetResults normalized missingLegacy unresolvedReposts
+      promoted unsupportedItems <redacted> <field> <id>`.split(/\s+/)),
+    safeWords: new Set(`for-you following artist all threads none GET POST fetch xhr xmlhttprequest resource-timing
+      http-error missing-parameters invalid-parameters other-profile unreadable-request unsupported-response cursor sparse
+      Error ApiError TypeError ReferenceError SyntaxError AbortError TimeoutError NetworkError
+      resource-rate-limit resource-home-request template-recovered template-rejected template-accepted native-request
+      request-schema native-response response-not-json response-schema native-rate-limit request-not-recognized-as-home
+      feed-not-associated request-template native-observer-or-network-error xhr-observer-error native-network-error
+      observer-installed template-cache-hit discovery-start discovery-scroll discovery-timeout gallery-request
+      gallery-response page-parse-failed unresolved-repost-schema page-parsed gallery-error gallery-load-start grid-added
+      pagination-paused null [redacted] [budget] [number] [boolean] [undefined] [object] <redacted> <field> <id>`
+      .split(/\s+/).concat(['[other API read]', '[not a feed read]', '[no numeric code]'])),
+    shape(value, maxDepth = 5, limit = 180) {
+      let remaining = limit;
+      const secret = /authorization|cookie|csrf|token|password|secret|credential|email|phone|encrypted/i;
+      const visit = (v, depth, key = '') => {
+        if (--remaining < 0) return '[budget]';
+        if (secret.test(key)) return '[redacted]';
+        if (v === null) return 'null';
+        if (typeof v === 'string') {
+          if (['__typename', 'type', 'cursorType', 'cursor_type', 'entryType', 'itemType'].includes(key) && this.types.has(v)) return v;
+          return `[string:${v.length}]`;
+        }
+        if (typeof v !== 'object') return `[${typeof v}]`;
+        if (depth <= 0) return Array.isArray(v) ? `[array:${v.length}]` : { keys: Object.keys(v).slice(0, 30).map(k => this.schemaKey(k)) };
+        if (Array.isArray(v)) return { length: v.length, sample: v.slice(0, 2).map(item => visit(item, depth - 1)) };
+        const result = {};
+        for (const key of Object.keys(v).slice(0, 35)) {
+          if (remaining < 0) { result.truncated = true; break; }
+          const safeKey = this.schemaKey(key);
+          if (safeKey === '__proto__') continue;
+          result[safeKey] = visit(v[key], depth - 1, key);
+        }
+        return result;
+      };
+      return visit(value, maxDepth);
+    },
+    responseShape(json) {
+      const summary = { root: this.shape(json, 3, 90), timelines: [], sampleTweet: null,
+        errorCodes: (Array.isArray(json?.errors) ? json.errors : []).slice(0, 5).map(e => typeof e?.code === 'number' ? e.code : '[no numeric code]') };
+      const queue = [{ value: json, path: '$', depth: 0 }];
+      const seen = new Set();
+      for (let i = 0; i < queue.length && i < 1800; i++) {
+        const { value, path, depth } = queue[i];
+        if (!value || typeof value !== 'object' || seen.has(value) || depth > 18) continue;
+        seen.add(value);
+        if (Array.isArray(value.instructions) && summary.timelines.length < 3) {
+          summary.timelines.push({ path: `${path}.instructions`, count: value.instructions.length, schema: this.shape(value.instructions, 9, 320) });
+        }
+        if (!summary.sampleTweet && (value.__typename === 'Tweet' || value.__typename === 'TweetWithVisibilityResults'
+          || value.tweet_results || value.legacy?.full_text || value.core?.user_results)) summary.sampleTweet = { path, schema: this.shape(value, 6, 240) };
+        const children = Array.isArray(value) ? value.slice(0, 4).map((v, index) => [String(index), v]) : Object.entries(value).slice(0, 45);
+        for (const [key, child] of children) if (child && typeof child === 'object' && !/cookie|auth|token|secret|credential/i.test(key)) {
+          queue.push({ value: child, path: `${path}.${/^\d+$/.test(key) ? '*' : this.schemaKey(key)}`, depth: depth + 1 });
+        }
+      }
+      return summary;
+    },
+    record(event, detail = {}) {
+      const row = this.sanitize({ ...detail, ms: Date.now() - this.started, event });
+      this.events.push(row);
+      if (this.events.length > 100) this.events.shift();
+      // A snapshot string prevents DevTools from expanding live request/response objects later.
+      if (!['response-schema', 'request-schema', 'unresolved-repost-schema'].includes(event)) console.info('[X Gallery feed]', JSON.stringify(row));
+    },
+    error(error) {
+      const type = ['Error', 'ApiError', 'TypeError', 'ReferenceError', 'SyntaxError', 'AbortError', 'TimeoutError', 'NetworkError'].includes(error?.name) ? error.name : 'Error';
+      const frames = String(error?.stack || '').split('\n').slice(1, 6).map(line => {
+        const position = line.match(/:(\d+):(\d+)\)?$/);
+        return { line: position ? Number(position[1]) : null, column: position ? Number(position[2]) : null };
+      });
+      return { errorType: type, status: Number.isInteger(error?.status) ? error.status : null, frames };
+    },
+    report() {
+      const resources = typeof performance === 'undefined' ? [] : performance.getEntriesByType('resource')
+        .map(entry => entry.name).filter(url => this.apiUrl(url)).slice(-40).map(url => this.endpoint(url));
+      const native = nativeHomeTabs() || nativeArtistTabs();
+      return JSON.stringify({ format: 'x-gallery-feed-diagnostics-v2', version: typeof VERSION === 'string' ? VERSION : 'test',
+        readyState: ['loading', 'interactive', 'complete'].includes(document.readyState) ? document.readyState : 'unknown', route: /^\/home\/?$/.test(location.pathname) ? '/home' : '[outside Home]',
+        nativeTabs: Boolean(native), nativeFeed: ['for-you', 'following', 'artist'].includes(native?.feed) ? native.feed : null,
+        fetchHookActive: window.fetch === HomeFeed.fetchWrapper, knownTemplates: [...HomeFeed.templates.keys()].filter(key => ['for-you', 'following', 'artist'].includes(key)),
+        recentOperations: [...new Set(resources)], redaction: 'Only allowlisted technical fields and counters; no account identifiers, post content, request URLs, headers, cookies, tokens or cursor values.',
+        events: this.sanitize(this.events) }, null, 2);
+    },
+    async copy() {
+      const report = this.report();
+      try {
+        await navigator.clipboard.writeText(report);
+        showLikeNotice(T.diagnosticsCopied, { success: true });
+      } catch {
+        const url = URL.createObjectURL(new Blob([report], { type: 'application/json' }));
+        const link = el('a'); link.href = url; link.download = 'x-gallery-feed-diagnostics.json';
+        document.body.append(link); link.click(); link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30_000);
+        showLikeNotice(T.diagnosticsDownloaded, { success: true });
+      }
+    },
+  };
+
+  function feedDiagnosticButton() {
+    const button = el('button', 'xg-pill'); button.textContent = T.copyDiagnostics; button.title = T.diagnosticsHint;
+    button.addEventListener('click', () => { void FeedDiagnostics.copy(); });
+    return button;
+  }
+
+  function homeReadUrl(value) {
+    try {
+      const url = new URL(value, location.href);
+      if (!['https://x.com', 'https://twitter.com', 'https://api.x.com'].includes(url.origin)) return null;
+      if (/\/(?:i\/api\/)?(?:2\/timeline\/home[^/]*\.json|graphql\/[\w-]+\/(?:Home\w*|\w*HomeTimeline\w*|Following\w*|ForYou\w*|UserTweets))$/i.test(url.pathname)) return url;
+    } catch { /* Not a home read. */ }
+    return null;
+  }
+
+  function homeRequestTemplate(url, method, body) {
+    url = homeReadUrl(url);
+    method = (method || 'GET').toUpperCase();
+    if (!url || !['GET', 'POST'].includes(method)) return null;
+    try {
+      const payload = method === 'POST' ? JSON.parse(body) : null;
+      if (method === 'POST' && (!payload?.variables || typeof payload.variables !== 'object')) return null;
+      if (url.searchParams.has('variables')) JSON.parse(url.searchParams.get('variables'));
+      return { url: url.href, method, payload };
+    } catch { return null; }
+  }
+
+  function namedHomeFeed(url) {
+    return /\/UserTweets$/i.test(url.pathname) ? 'artist'
+      : /\/(?:HomeLatestTimeline|Following\w*)$/i.test(url.pathname) ? 'following'
+      : /\/(?:HomeTimeline|ForYou\w*)$/i.test(url.pathname) ? 'for-you' : null;
+  }
+
+  function matchesArtistTemplate(template, userId) {
+    try {
+      const variables = template?.payload?.variables || JSON.parse(new URL(template.url).searchParams.get('variables'));
+      return typeof variables?.userId === 'string' && variables.userId === String(userId);
+    } catch { return false; }
+  }
+
+  function homePageRequest(template, cursor, seenTweetIds = []) {
+    const url = new URL(template.url);
+    const payload = template.payload ? JSON.parse(JSON.stringify(template.payload)) : null;
+    const variables = payload?.variables || (url.searchParams.has('variables') ? JSON.parse(url.searchParams.get('variables')) : null);
+    let seenTweetIdsCount = 0;
+    if (variables) {
+      if (cursor) variables.cursor = cursor; else delete variables.cursor;
+      // Start fresh, then carry this gallery's recent history instead of the native page's history.
+      // 100 is our payload bound, not an assumed API rate or maximum-history limit.
+      if ('seenTweetIds' in variables || namedHomeFeed(url) === 'for-you') {
+        variables.seenTweetIds = cursor ? [...new Set(seenTweetIds.filter(id => typeof id === 'string' && id))].slice(-100) : [];
+        seenTweetIdsCount = variables.seenTweetIds.length;
+      }
+      if (!payload) url.searchParams.set('variables', JSON.stringify(variables));
+    } else {
+      if (cursor) url.searchParams.set('cursor', cursor); else url.searchParams.delete('cursor');
+      url.searchParams.delete('max_id'); url.searchParams.delete('min_id'); url.searchParams.delete('since_id');
+    }
+    return { url: url.href, method: template.method, seenTweetIdsCount, ...(payload ? { body: JSON.stringify(payload) } : {}) };
+  }
+
+  function parseHomeTimeline(json, { onUnresolvedRepost } = {}) {
+    const stats = { tweetResults: 0, normalized: 0, missingLegacy: 0, unresolvedReposts: 0, duplicates: 0, promoted: 0, unsupportedItems: 0 };
+    if (json?.errors?.length) throw new ApiError(json.errors.map((error) => error.message).join('; ') || T.error, { external: true });
+    const globals = json?.globalObjects;
+    let timeline = globals ? json.timeline : json?.data?.home?.home_timeline_urt || json?.data?.home_timeline?.home_timeline_urt;
+    // Relay home queries can rename the outer field. Only run this parser on known home reads;
+    // never treat a random tweet/user lookup as the feed.
+    if (!timeline) {
+      const queue = [json?.data];
+      for (let i = 0; i < queue.length && i < 80; i++) {
+        const value = queue[i];
+        if (!value || typeof value !== 'object') continue;
+        if (Array.isArray(value.instructions)) { timeline = value; break; }
+        for (const child of Object.values(value)) if (child && typeof child === 'object' && !Array.isArray(child)) queue.push(child);
+      }
+    }
+    if (!Array.isArray(timeline?.instructions)) throw new ApiError(T.homeUnavailable);
+    const tweets = [], seen = new Set(), seenTweetIds = new Set();
+    let cursor = null;
+    const restResult = (id, depth = 0) => {
+      const legacy = globals?.tweets?.[id];
+      if (!legacy) return null;
+      const user = globals.users?.[legacy.user_id_str];
+      return { rest_id: legacy.id_str || id, legacy: { ...legacy, full_text: legacy.full_text || legacy.text || '',
+        ...(depth < 2 && legacy.retweeted_status_id_str ? { retweeted_status_result: { result: restResult(legacy.retweeted_status_id_str, depth + 1) } } : {}) },
+        ...(depth < 2 && legacy.quoted_status_id_str ? { quoted_status_result: { result: restResult(legacy.quoted_status_id_str, depth + 1) } } : {}),
+        core: { user_results: { result: { legacy: user } } } };
+    };
+    const add = (result) => {
+      if (result?.__typename === 'TweetWithVisibilityResults') result = result.tweet;
+      stats.tweetResults++;
+      const unwrapped = result?.__typename === 'TweetWithVisibilityResults' ? result.tweet : result;
+      const rawId = unwrapped?.rest_id || unwrapped?.legacy?.id_str;
+      if (typeof rawId === 'string' && rawId) seenTweetIds.add(rawId);
+      if (!unwrapped?.legacy) stats.missingLegacy++;
+      const tweet = normalizeFeedTweet(result);
+      // A repost must point at the original post for likes/downloads; omit unresolved envelopes.
+      if (!tweet?.id) return;
+      seenTweetIds.add(tweet.id);
+      if (tweet.isRetweet) { stats.unresolvedReposts++; onUnresolvedRepost?.(unwrapped); return; }
+      if (seen.has(tweet.id)) { stats.duplicates++; return; }
+      seen.add(tweet.id); tweets.push(tweet); stats.normalized++;
+    };
+    const item = (content) => {
+      if (!content) return;
+      if (content.promotedMetadata || content.promoted_metadata) { stats.promoted++; return; }
+      if (content.tweet_results) add(content.tweet_results.result);
+      else if (content.tweet?.id) add(restResult(content.tweet.id));
+      else if (content.__typename === 'TimelineTweet') stats.unsupportedItems++;
+    };
+    const moduleItem = (entry) => item(entry?.item?.itemContent || entry?.item?.content || entry?.itemContent || entry?.content);
+    const visit = (entry) => {
+      const content = entry?.content;
+      if (!content) return;
+      if (content.promotedMetadata || content.promoted_metadata || /^promoted-/.test(entry.entryId || entry.entry_id || '')) { stats.promoted++; return; }
+      const c = content.operation?.cursor || content;
+      if (String(c.cursorType || c.cursor_type).toLowerCase() === 'bottom') { cursor = c.value || null; return; }
+      const body = content.itemContent || content.item?.content || content.content;
+      if (content.__typename === 'TimelineTimelineItem' && !body) stats.unsupportedItems++;
+      item(body);
+      for (const child of content.items || content.timelineModule?.items || content.timeline_module?.items || []) moduleItem(child);
+    };
+    for (const instruction of timeline.instructions) {
+      const entries = instruction.entries || instruction.addEntries?.entries || instruction.add_entries?.entries;
+      if (Array.isArray(entries)) entries.forEach(visit);
+      const replacement = instruction.entry || instruction.replaceEntry?.entry || instruction.pinEntry?.entry || instruction.replace_entry?.entry || instruction.pin_entry?.entry;
+      if (replacement) visit(replacement);
+      for (const entry of instruction.moduleItems || instruction.module_items || instruction.addToModule?.moduleItems || instruction.add_to_module?.module_items || []) moduleItem(entry);
+    }
+    if (!tweets.length && stats.unsupportedItems) throw new ApiError(T.homePayloadUnsupported);
+    return { tweets, cursor, stats, seenTweetIds: [...seenTweetIds] };
+  }
+
+  const HomeFeed = {
+    templates: new Map(), cooldowns: new Map(), failures: new Map(), account: null, nativeFetch: null,
+    resourceAfter: -Infinity, reportedResources: new Set(), rejectedResources: new Set(), missingResourceParameters: new Set(),
+    syncAccount() {
+      const key = ViewerSession.current();
+      if (this.account !== key) {
+        // Resource Timing survives account switches. Do not resurrect the previous account's options.
+        if (this.account !== null) this.resourceAfter = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Infinity;
+        this.account = key; this.templates.clear(); this.cooldowns.clear(); this.failures.clear();
+        this.reportedResources.clear(); this.rejectedResources.clear(); this.missingResourceParameters.clear();
+      }
+      return key;
+    },
+    recoverTemplate(feed, userId = null) {
+      // A late-injected script (or a cached native fetch reference) can miss the initial request.
+      // Resource Timing retains GET query parameters, but cannot recover a POST body or response.
+      this.syncAccount();
+      let resources;
+      try { resources = performance.getEntriesByType('resource'); }
+      catch { return null; }
+      const candidates = resources.filter(entry => {
+        const url = homeReadUrl(entry.name);
+        return url && FeedDiagnostics.apiUrl(url) && namedHomeFeed(url) === feed
+          && ['fetch', 'xmlhttprequest'].includes(entry.initiatorType) && entry.startTime > this.resourceAfter;
+      }).slice(-20).reverse();
+      for (const entry of candidates) {
+        if (entry.responseStatus === 429) {
+          const age = typeof performance.now === 'function' && entry.responseEnd > 0 ? Math.max(0, performance.now() - entry.responseEnd) : 0;
+          if (age < 60_000) {
+            this.cooldowns.set(feed, Date.now() + 60_000 - age);
+            FeedDiagnostics.record('resource-rate-limit', { feed, endpoint: FeedDiagnostics.endpoint(entry.name), status: 429 });
+            this.checkCooldown(feed);
+          }
+        }
+        if (this.rejectedResources.has(entry.name)) continue;
+        const url = new URL(entry.name);
+        let reason = null, template = null;
+        const parameters = {};
+        if (entry.responseStatus >= 400) reason = 'http-error';
+        else if (!url.searchParams.has('variables')) reason = 'missing-parameters';
+        else {
+          try {
+            for (const key of ['variables', 'features', 'fieldToggles']) if (url.searchParams.has(key)) {
+              const value = JSON.parse(url.searchParams.get(key));
+              if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid request parameters');
+              parameters[key] = value;
+            }
+            if (!Object.keys(parameters.variables).length) throw new Error('Empty variables');
+            template = homeRequestTemplate(url, 'GET');
+          } catch { reason = 'invalid-parameters'; }
+        }
+        const key = `${entry.startTime}|${entry.name}`;
+        if (template && feed === 'artist' && !matchesArtistTemplate(template, userId)) { template = null; reason = 'other-profile'; }
+        if (!this.reportedResources.has(key)) {
+          this.reportedResources.add(key);
+          if (this.reportedResources.size > 60) this.reportedResources.delete(this.reportedResources.values().next().value);
+          FeedDiagnostics.record('resource-home-request', { feed, endpoint: FeedDiagnostics.endpoint(url),
+            transport: entry.initiatorType, status: entry.responseStatus || null,
+            hasVariables: url.searchParams.has('variables'), hasFeatures: url.searchParams.has('features'),
+            recovered: Boolean(template), reason, schema: FeedDiagnostics.shape(parameters, 4, 130) });
+        }
+        if (reason === 'missing-parameters') this.missingResourceParameters.add(feed);
+        if (!template) continue;
+        template.recovered = true;
+        this.templates.set(feed, template); this.missingResourceParameters.delete(feed);
+        FeedDiagnostics.record('template-recovered', { feed, endpoint: FeedDiagnostics.endpoint(url), source: 'resource-timing' });
+        return template;
+      }
+      return null;
+    },
+    discardTemplate(feed, template) {
+      if (this.templates.get(feed) === template) this.templates.delete(feed);
+      this.rejectedResources.add(template.url);
+      if (this.rejectedResources.size > 40) this.rejectedResources.delete(this.rejectedResources.values().next().value);
+    },
+    observe(template, feed, account, json, requestId = null) {
+      if (account !== this.syncAccount()) return;
+      if (!template) {
+        this.failures.set(feed, T.homeRequestUnreadable);
+        FeedDiagnostics.record('template-rejected', { id: requestId, feed, reason: 'unreadable-request' }); return;
+      }
+      try {
+        const page = parseHomeTimeline(json);
+        this.templates.set(feed, template); this.failures.delete(feed);
+        FeedDiagnostics.record('template-accepted', { id: requestId, feed, posts: page.tweets.length, hasCursor: Boolean(page.cursor), stats: page.stats });
+      } catch (error) {
+        this.failures.set(feed, T.homePayloadUnsupported);
+        FeedDiagnostics.record('template-rejected', { id: requestId, feed, reason: 'unsupported-response', ...FeedDiagnostics.error(error) });
+      }
+    },
+    install() {
+      if (this.nativeFetch) return;
+      const owner = this;
+      this.nativeFetch = window.fetch.bind(window);
+      window.XGalleryDiagnostics = Object.freeze({ export: () => FeedDiagnostics.report() });
+      const context = (value, method, transport) => {
+        const url = FeedDiagnostics.apiUrl(value);
+        if (!url || (!/^\/home\/?$/.test(location.pathname) && !/\/UserTweets$/i.test(url.pathname))) return null;
+        const native = nativeHomeTabs(), known = Boolean(homeReadUrl(url));
+        // Named operations can be associated even before the tab DOM has mounted.
+        const namedFeed = namedHomeFeed(url);
+        const info = { id: ++FeedDiagnostics.sequence, endpoint: FeedDiagnostics.endpoint(url), method: method.toUpperCase(),
+          transport, matchedHome: known, feed: namedFeed || native?.feed || null, nativeTabs: Boolean(native) };
+        FeedDiagnostics.record('native-request', { ...info, queryKeys: [...url.searchParams.keys()].filter(k => !/token|auth|cookie|secret/i.test(k)).slice(0, 30) });
+        return { url, info, account: owner.syncAccount() };
+      };
+      const requestTemplate = (capture, method, body) => {
+        const shape = {};
+        if (body != null) {
+          try { shape.body = JSON.parse(String(body)); }
+          catch { shape.bodyEncoding = '[non-JSON body]'; }
+        }
+        for (const key of ['variables', 'features', 'fieldToggles']) if (capture.url.searchParams.has(key)) {
+          try { shape[key] = JSON.parse(capture.url.searchParams.get(key)); }
+          catch { shape[key] = '[invalid JSON]'; }
+        }
+        FeedDiagnostics.record('request-schema', { id: capture.info.id, schema: FeedDiagnostics.shape(shape, 5, 180) });
+        return capture.info.matchedHome ? homeRequestTemplate(capture.url, method, body) : null;
+      };
+      const receive = async (capture, template, response, readJson) => {
+        const { info, account } = capture;
+        const current = account === owner.syncAccount();
+        FeedDiagnostics.record('native-response', { id: info.id, status: response.status, currentAccount: current });
+        if (info.matchedHome && info.feed && current && response.status === 429) {
+          const status = ApiStatus.record(info.feed === 'artist' ? T.artistFeed : `${T.home} · ${info.feed === 'following' ? T.following : T.forYou}`, response);
+          owner.cooldowns.set(info.feed, status.retryAt);
+        }
+        if (info.matchedHome && info.feed && current && response.status >= 400 && response.status !== 429) {
+          owner.failures.set(info.feed, [401, 403].includes(response.status) ? T.loginRequired : `${T.error} (HTTP ${response.status})`);
+        }
+        let json;
+        try { json = await readJson(); }
+        catch { FeedDiagnostics.record('response-not-json', { id: info.id, status: response.status }); return; }
+        if (account !== owner.syncAccount()) return;
+        FeedDiagnostics.record('response-schema', { id: info.id, ...FeedDiagnostics.responseShape(json) });
+        if (info.matchedHome && info.feed && current && json?.errors?.some(error => error.code === 88)) {
+          owner.cooldowns.set(info.feed, Date.now() + 60_000);
+          FeedDiagnostics.record('native-rate-limit', { id: info.id, code: 88 }); return;
+        }
+        if (!current || response.status < 200 || response.status >= 300) return;
+        if (!info.matchedHome) { FeedDiagnostics.record('request-not-recognized-as-home', { id: info.id }); return; }
+        if (!info.feed) { FeedDiagnostics.record('feed-not-associated', { id: info.id }); return; }
+        const t = await template;
+        FeedDiagnostics.record('request-template', { id: info.id, readable: Boolean(t),
+          ...(t ? { payload: FeedDiagnostics.shape(t.payload, 4, 130) } : {}) });
+        owner.observe(t, info.feed, account, json, info.id);
+      };
+      this.fetchWrapper = function(input, init) {
+        let capture = null, template = Promise.resolve(null);
+        // Diagnostics must never change how the page sends its own requests.
+        try {
+          ViewerSession.current();
+          const value = typeof input === 'string' || input instanceof URL ? String(input) : input?.url;
+          const method = init?.method || input?.method || 'GET';
+          capture = context(value, method, 'fetch');
+          if (capture) {
+            if (init?.body != null || method.toUpperCase() === 'GET') template = Promise.resolve(requestTemplate(capture, method, init?.body));
+            else if (typeof input?.clone === 'function') template = input.clone().text().then(body => requestTemplate(capture, method, body)).catch(() => null);
+          }
+        } catch { /* Observation cannot block fetch. */ }
+        const request = owner.nativeFetch(input, init);
+        if (capture) request.then(response => receive(capture, template, response, () => response.clone().json()))
+          .catch(error => FeedDiagnostics.record('native-observer-or-network-error', { id: capture.info.id, ...FeedDiagnostics.error(error) }));
+        return request;
+      };
+      window.fetch = this.fetchWrapper;
+      if (typeof XMLHttpRequest !== 'undefined') {
+        const open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send;
+        const requests = new WeakMap();
+        XMLHttpRequest.prototype.open = function(method, url, ...rest) {
+          requests.delete(this);
+          if (FeedDiagnostics.apiUrl(url)) requests.set(this, { method, url });
+          return open.call(this, method, url, ...rest);
+        };
+        XMLHttpRequest.prototype.send = function(body) {
+          try {
+            const request = requests.get(this);
+            const capture = request ? context(request.url, request.method, 'xhr') : null;
+            if (capture) {
+              const template = Promise.resolve(requestTemplate(capture, request.method, body));
+              this.addEventListener('load', () => {
+                const response = { status: this.status, headers: { get: name => this.getResponseHeader(name) } };
+                void receive(capture, template, response, () => this.responseType === 'json' ? this.response : JSON.parse(this.responseText))
+                  .catch(() => FeedDiagnostics.record('xhr-observer-error', { id: capture.info.id }));
+              }, { once: true });
+              this.addEventListener('error', () => FeedDiagnostics.record('native-network-error', { id: capture.info.id }), { once: true });
+            }
+          } catch { /* Observation cannot block send. */ }
+          return send.call(this, body);
+        };
+      }
+      FeedDiagnostics.record('observer-installed', { beforeDocumentReady: document.readyState === 'loading' });
+    },
+    checkCooldown(feed) {
+      const retryAt = this.cooldowns.get(feed) || 0;
+      if (retryAt > Date.now()) throw new ApiError('rate-limited', { status: 429, retryAt });
+    },
+    async template(feed, signal, userId = null) {
+      signal.throwIfAborted();
+      const account = this.syncAccount();
+      this.checkCooldown(feed);
+      const matches = template => template && (feed !== 'artist' || matchesArtistTemplate(template, userId));
+      if (matches(this.templates.get(feed))) { FeedDiagnostics.record('template-cache-hit', { feed }); return this.templates.get(feed); }
+      const recovered = this.recoverTemplate(feed, userId);
+      if (recovered) return recovered;
+      this.failures.delete(feed);
+      const nativeTabs = () => feed === 'artist' ? nativeArtistTabs() : nativeHomeTabs();
+      FeedDiagnostics.record('discovery-start', { feed, nativeTabs: Boolean(nativeTabs()) });
+      const native = nativeTabs();
+      if (!native) throw new ApiError(T.homeUnavailable);
+      const target = native.tabs[feed === 'following' ? 1 : 0];
+      // Clicking the real tab lets X supply its current endpoint, providers and Following options.
+      target.click();
+      let scroller = document.scrollingElement, previous = scroller?.scrollTop || 0;
+      const firstPost = document.querySelector('main article, [data-testid="primaryColumn"] article');
+      for (let parent = firstPost?.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+        if (parent.scrollHeight > parent.clientHeight + 100 && /auto|scroll/.test(getComputedStyle(parent).overflowY)) {
+          scroller = parent; previous = parent.scrollTop; break;
+        }
+      }
+      let moved = false;
+      try {
+        for (let attempt = 0; attempt < 40; attempt++) {
+          signal.throwIfAborted();
+          if (account !== this.syncAccount()) throw new ApiError(T.requestCancelled);
+          this.checkCooldown(feed);
+          if (this.failures.has(feed)) throw new ApiError(this.failures.get(feed));
+          if (feed !== 'artist' && !/^\/home\/?$/.test(location.pathname)) throw new ApiError(T.homeUnavailable);
+          const current = nativeTabs();
+          if (current?.feed === feed && matches(this.templates.get(feed))) return this.templates.get(feed);
+          // Some X clients keep their own fetch reference, so also notice newly completed GETs.
+          if (attempt % 4 === 0 || attempt === 39) {
+            const recovered = this.recoverTemplate(feed, userId);
+            if (recovered) return recovered;
+          }
+          // A selected/cached native tab may not refetch until it reaches the next page.
+          if ((attempt === 3 || attempt === 15) && current?.feed === feed && scroller) {
+            FeedDiagnostics.record('discovery-scroll', { feed, attempt });
+            scroller.scrollTop = scroller.scrollHeight; moved = true;
+          }
+          await new Promise((resolve, reject) => {
+            const abort = () => { clearTimeout(timer); reject(signal.reason || new Error('Aborted')); };
+            const timer = setTimeout(() => { signal.removeEventListener('abort', abort); resolve(); }, 300);
+            signal.addEventListener('abort', abort, { once: true });
+          });
+        }
+        FeedDiagnostics.record('discovery-timeout', { feed, activeFeed: nativeTabs()?.feed || null });
+        throw new ApiError(this.missingResourceParameters.has(feed) ? T.homeRequestMissing : T.homeUnavailable);
+      } finally { if (moved && scroller?.isConnected) scroller.scrollTop = previous; }
+    },
+    async page(feed, cursor, signal, userId = null, seenTweetIds = []) {
+      const account = this.syncAccount();
+      const checkSession = () => {
+        signal.throwIfAborted();
+        if (account !== this.syncAccount()) throw new ApiError(T.requestCancelled);
+      };
+      const template = await this.template(feed, signal, userId);
+      checkSession();
+      const request = homePageRequest(template, cursor, seenTweetIds);
+      const requestId = ++FeedDiagnostics.sequence;
+      FeedDiagnostics.record('gallery-request', { id: requestId, feed, endpoint: FeedDiagnostics.endpoint(request.url), method: request.method,
+        hasCursor: Boolean(cursor), seenTweetIdsCount: request.seenTweetIdsCount });
+      let transaction = null;
+      if (new URL(request.url).origin === 'https://api.x.com') {
+        // Signing is optional, as it is for likes. A failed module discovery must not block the read.
+        let timer;
+        try {
+          transaction = await Promise.race([
+            XWebApi.get().then(config => XWebApi.transaction(request.url, request.method, config)).catch(() => null),
+            new Promise(resolve => { timer = setTimeout(() => resolve(null), 1500); }),
+          ]);
+        } finally { clearTimeout(timer); }
+      }
+      checkSession();
+      const response = await this.nativeFetch(request.url, {
+        method: request.method, ...(request.body ? { body: request.body } : {}),
+        credentials: 'include', mode: 'cors', signal: AbortSignal.any([signal, AbortSignal.timeout(25_000)]),
+        headers: { authorization: `Bearer ${BEARER}`, 'x-csrf-token': csrfToken(),
+          'x-twitter-auth-type': 'OAuth2Session', 'x-twitter-active-user': 'yes', 'x-twitter-client-language': LANG,
+          ...(request.body ? { 'content-type': 'application/json' } : {}),
+          ...(transaction ? { 'x-client-transaction-id': transaction } : {}) },
+      });
+      checkSession();
+      FeedDiagnostics.record('gallery-response', { id: requestId, status: response.status });
+      const status = ApiStatus.record(feed === 'artist' ? T.artistFeed : `${T.home} · ${feed === 'following' ? T.following : T.forYou}`, response);
+      if (response.status === 429) {
+        this.cooldowns.set(feed, status.retryAt);
+        throw new ApiError('rate-limited', { status: 429, retryAt: status.retryAt });
+      }
+      if (response.status === 401 || response.status === 403) throw new ApiError(T.loginRequired, { status: response.status });
+      if (!response.ok) {
+        if ([400, 404, 422].includes(response.status)) this.discardTemplate(feed, template);
+        throw new ApiError(`${T.error} (HTTP ${response.status})`, { status: response.status });
+      }
+      let json;
+      try { json = await response.json(); }
+      catch (error) {
+        checkSession();
+        FeedDiagnostics.record('response-not-json', { id: requestId, status: response.status });
+        if (template.recovered) this.discardTemplate(feed, template);
+        throw error;
+      }
+      checkSession();
+      FeedDiagnostics.record('response-schema', { id: requestId, ...FeedDiagnostics.responseShape(json) });
+      if (json.errors?.some(error => error.code === 88)) {
+        const retryAt = Math.max(status.resetAt || 0, Date.now() + 60_000);
+        this.cooldowns.set(feed, retryAt);
+        throw new ApiError('rate-limited', { status: 429, retryAt });
+      }
+      let page, unresolvedRepostSchema = null;
+      try { page = parseHomeTimeline(json, { onUnresolvedRepost: result => {
+        unresolvedRepostSchema ||= FeedDiagnostics.shape(result, 6, 280);
+      } }); }
+      catch (error) {
+        FeedDiagnostics.record('page-parse-failed', { id: requestId, feed, ...FeedDiagnostics.error(error) });
+        if (template.recovered) this.discardTemplate(feed, template);
+        throw error;
+      }
+      if (unresolvedRepostSchema) FeedDiagnostics.record('unresolved-repost-schema', { id: requestId, feed, schema: unresolvedRepostSchema });
+      FeedDiagnostics.record('page-parsed', { id: requestId, feed, posts: page.tweets.length, mediaPosts: page.tweets.filter(tweet => tweet.media.length).length, hasCursor: Boolean(page.cursor), stats: page.stats });
+      return page;
+    },
+  };
 
   // Splits a pbs.twimg.com URL (photo or video poster) into base + extension so size variants can be requested.
   function parseMediaUrl(url) {
@@ -585,32 +1753,66 @@
     return media;
   }
 
-  function normalizeTweet(result) {
+  function normalizeFeedTweet(result) {
+    if (result?.__typename === 'TweetWithVisibilityResults') result = result.tweet;
+    const original = result?.legacy?.retweeted_status_result?.result || result?.retweeted_status_result?.result || result?.retweeted_tweet_results?.result;
+    const tweet = normalizeTweet(original || result);
+    if (tweet && original) {
+      const user = result.core?.user_results?.result;
+      tweet.repostedBy = { id: result.legacy?.user_id_str || user?.rest_id || '',
+        screenName: user?.core?.screen_name || user?.legacy?.screen_name || '',
+        name: user?.core?.name || user?.legacy?.name || '',
+        avatar: user?.avatar?.image_url || user?.legacy?.profile_image_url_https || '' };
+      tweet.repostId = result.rest_id || result.legacy?.id_str || '';
+    }
+    return tweet;
+  }
+
+  function normalizeTweet(result, depth = 0) {
     let tr = result;
     if (tr?.__typename === 'TweetWithVisibilityResults') tr = tr.tweet;
-    const legacy = tr?.legacy;
-    if (!legacy) return null;
+    if (!tr?.legacy && !tr?.details) return null;
+    const legacy = tr.legacy || {}, details = tr.details || {};
     const user = tr.core?.user_results?.result;
-    const media = (legacy.extended_entities?.media || legacy.entities?.media || [])
+    const media = (tr.media_entities2 || legacy.extended_entities?.media || legacy.entities?.media || [])
       .map((m, i) => normalizeMedia(m, i + 1))
       .filter(Boolean);
     const screenName = user?.core?.screen_name || user?.legacy?.screen_name || '';
     const id = tr.rest_id || legacy.id_str;
+    const replyCount = tr.counts?.reply_count ?? legacy.reply_count;
+    const note = tr.note_tweet?.note_tweet_results?.result;
+    const quoteResult = tr.quoted_tweet_results?.result || tr.quoted_status_result?.result || legacy.quoted_status_result?.result;
+    const hasQuote = Boolean(quoteResult || legacy.is_quote_status || legacy.quoted_status_id_str);
+    const quote = depth < 2 && quoteResult ? normalizeTweet(quoteResult, depth + 1) : null;
+    const quoteUrl = quote?.url || (legacy.quoted_status_id_str ? `https://x.com/i/status/${legacy.quoted_status_id_str}` : '');
+    const entities = note?.entity_set || { ...legacy.entities, ...(tr.url_entities ? { urls: tr.url_entities } : {}),
+      ...(tr.media_entities2 ? { media: tr.media_entities2 } : {}) };
+    let text = cleanText(note?.text ?? details.full_text ?? legacy.full_text ?? legacy.text, entities);
+    if (hasQuote) {
+      const permalink = legacy.quoted_status_permalink;
+      for (const url of [permalink?.url, permalink?.expanded]) if (url) text = text.split(url).join('').trim();
+    }
     return {
       id,
-      userId: legacy.user_id_str,
+      userId: legacy.user_id_str || user?.rest_id,
       screenName,
+      authorName: user?.core?.name || user?.legacy?.name || screenName,
+      avatar: user?.avatar?.image_url || user?.legacy?.profile_image_url_https || '',
+      hasQuote, quote, quoteUrl, quoteLimited: depth >= 2 && Boolean(quoteResult),
       url: `https://x.com/${screenName || 'i'}/status/${id}`,
-      isRetweet: Boolean(legacy.retweeted_status_result) || /^RT @/.test(legacy.full_text || ''),
+      isRetweet: Boolean(legacy.retweeted_status_result || tr.retweeted_status_result || tr.retweeted_tweet_results) || /^RT @/.test(details.full_text || legacy.full_text || ''),
       // X sends in_reply_to_* only on replies; conversation_id_str is the fallback should it stop doing so
       // (verified 2026-09 on a media timeline: the two mark exactly the same posts).
       isReply: Boolean(legacy.in_reply_to_status_id_str) || Boolean(legacy.conversation_id_str && legacy.conversation_id_str !== id),
       replyToUserId: legacy.in_reply_to_user_id_str || null,
-      createdAt: new Date(legacy.created_at),
-      favs: legacy.favorite_count || 0,
-      retweets: legacy.retweet_count || 0,
+      createdAt: new Date(details.created_at_ms ?? legacy.created_at),
+      favs: tr.counts?.favorite_count ?? legacy.favorite_count ?? 0,
+      replyCount: Number.isFinite(replyCount) && replyCount >= 0 ? replyCount : null,
+      liked: typeof tr.perspective?.favorited === 'boolean' ? tr.perspective.favorited
+        : typeof legacy.favorited === 'boolean' ? legacy.favorited : null,
+      retweets: tr.counts?.retweet_count ?? legacy.retweet_count ?? 0,
       views: Number(tr.views?.count || 0),
-      text: cleanText(legacy.full_text, legacy.entities),
+      text,
       media,
     };
   }
@@ -620,6 +1822,533 @@
     for (const m of entities?.media || []) if (m.url) t = t.split(m.url).join('');
     for (const u of entities?.urls || []) if (u.url && u.expanded_url) t = t.split(u.url).join(u.expanded_url);
     return decodeEntities(t).replace(/[ \t]+\n/g, '\n').trim();
+  }
+
+  // These render only data already included in the timeline; quotes never trigger extra API reads.
+  function postLink(value) {
+    try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) ? url.href : ''; }
+    catch { return ''; }
+  }
+
+  function copiedPostUrl(tweet, domain = settings.copyPostDomain) {
+    const host = normalizePostLinkDomain(domain);
+    const url = new URL(tweet.url);
+    const post = url.pathname.match(/^(\/(?:[a-z\d_]{1,15}|i\/web)\/status\/\d+)(?:\/(?:photo|video)\/\d+)?\/?$/i);
+    if (!host || !post || !['https:', 'http:'].includes(url.protocol)) throw new Error('Invalid post URL');
+    return `https://${host}${post[1]}`;
+  }
+
+  function postTextMarkup(value) {
+    const text = String(value || '');
+    let html = '', from = 0;
+    for (const match of text.matchAll(/https?:\/\/[^\s<>]+/g)) {
+      html += escapeHtml(text.slice(from, match.index));
+      const url = postLink(match[0]);
+      html += url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(match[0])}</a>` : escapeHtml(match[0]);
+      from = match.index + match[0].length;
+    }
+    return html + escapeHtml(text.slice(from));
+  }
+
+  function postBodyMarkup(text, { collapse = true } = {}) {
+    if (!text) return '';
+    return `<div class="xg-post-body"${collapse ? ' data-collapsed="true"' : ''}>
+      <div class="xg-post-copy" dir="auto">${postTextMarkup(text)}</div>
+      ${collapse ? `<button type="button" class="xg-expand" aria-expanded="false" hidden>${escapeHtml(T.showMore)}</button>` : ''}</div>`;
+  }
+
+  function feedAuthorsMarkup(tweet) {
+    const authors = [{ screenName: tweet.screenName, name: tweet.authorName, avatar: tweet.avatar },
+      ...(tweet.repostedBy ? [{ ...tweet.repostedBy, repost: true }] : [])];
+    return `<span class="xg-feed-authors">${authors.map(author => {
+      const handle = author.screenName || '';
+      const href = /^[A-Za-z0-9_]{1,15}$/.test(handle) ? `https://x.com/${handle}` : '';
+      const title = `${author.repost ? `${T.reposted} · ` : ''}${handle ? `@${handle}` : author.name || 'X'}`;
+      const avatar = postLink(author.avatar);
+      const face = avatar ? `<img src="${escapeHtml(avatar)}" alt="" loading="lazy" draggable="false" referrerpolicy="no-referrer">`
+        : `<span class="xg-feed-avatar-fallback">${escapeHtml(Array.from(author.name || handle || '?')[0])}</span>`;
+      return `<${href ? 'a' : 'span'} class="xg-feed-avatar" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}"${href ? ` href="${href}" target="_blank" rel="noopener noreferrer"` : ''}>${face}${author.repost ? `<span class="xg-feed-repost" aria-hidden="true">${ICONS.repost}</span>` : ''}</${href ? 'a' : 'span'}>`;
+    }).join('')}</span>`;
+  }
+
+  function postMarkup(tweet, { collapse = true, quote = false, depth = 0, feedAvatars = false } = {}) {
+    const href = postLink(tweet.url), avatar = postLink(tweet.avatar);
+    const handle = tweet.screenName ? `@${tweet.screenName}` : '';
+    const date = new Date(tweet.createdAt);
+    const timestamp = Number.isFinite(date.getTime()) ? date.toLocaleString(dateLocale) : '';
+    const author = `<span class="xg-author-name">${escapeHtml(tweet.authorName || handle || 'X')}</span><span class="xg-author-handle">${escapeHtml(handle)}</span>`;
+    const authorHref = /^[A-Za-z0-9_]{1,15}$/.test(tweet.screenName || '') ? `https://x.com/${tweet.screenName}` : href;
+    const header = `<div class="xg-post-author">${feedAvatars ? feedAuthorsMarkup(tweet) : avatar ? `<img class="xg-author-avatar" src="${escapeHtml(avatar)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<span class="xg-author-avatar xg-avatar-empty" aria-hidden="true"></span>'}
+      <div class="xg-author-info">${authorHref ? `<a class="xg-author-link" href="${escapeHtml(authorHref)}" target="_blank" rel="noopener noreferrer">${author}</a>` : author}
+      ${href ? `<a class="xg-post-date" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(timestamp)}</a>` : ''}</div></div>`;
+    let quoted = '';
+    if (tweet.hasQuote || tweet.quote) {
+      if (tweet.quote && depth < 2) quoted = postMarkup(tweet.quote, { collapse, quote: true, depth: depth + 1 });
+      else {
+        const url = postLink(tweet.quoteUrl);
+        quoted = `<div class="xg-quote-unavailable">${escapeHtml(tweet.quoteLimited ? T.quote : T.quoteUnavailable)}${url ? ` · <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(T.open)}</a>` : ''}</div>`;
+      }
+      quoted = `<section class="xg-quoted-post" aria-label="${escapeHtml(T.quote)}">${quoted}</section>`;
+    }
+    const media = quote ? (tweet.media || []).slice(0, 4) : [];
+    const thumbnails = media.length ? `<div class="xg-quote-media" data-count="${media.length}">${media.map(m => {
+      const image = postLink(mediaUrl(m, 'small'));
+      return image ? `<a href="${escapeHtml(href || image)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(image)}" alt="${escapeHtml(m.kind === 'photo' ? T.photos : T.videos)}" loading="lazy">${m.kind !== 'photo' ? `<span>${ICONS.play}</span>` : ''}</a>` : '';
+    }).join('')}</div>` : '';
+    const repost = tweet.repostedBy ? `<div class="xg-repost-label">${ICONS.repost}<span>${escapeHtml(T.reposted)}${tweet.repostedBy.screenName ? ` · @${escapeHtml(tweet.repostedBy.screenName)}` : ''}</span></div>` : '';
+    return `<div class="xg-post${quote ? ' xg-post-quote' : ''}">${repost}${header}${postBodyMarkup(tweet.text, { collapse, quote })}${thumbnails}${quoted}</div>`;
+  }
+
+  function refreshPostExpansion(host) {
+    if (!host) return;
+    const viewportHeight = window.visualViewport?.height || window.innerHeight || document.documentElement?.clientHeight || 0;
+    const limit = Math.floor(viewportHeight * .75);
+    if (limit > 0) host.style?.setProperty('--xg-text-max-height', `${limit}px`);
+    for (const body of host.querySelectorAll('.xg-post-body[data-collapsed]')) {
+      const copy = body.querySelector('.xg-post-copy'), button = body.querySelector('.xg-expand');
+      if (copy?.clientHeight > 0 && button) {
+        button.hidden = copy.scrollHeight <= (limit || copy.clientHeight) + 1;
+        const expanded = body.dataset.collapsed === 'false';
+        button.setAttribute('aria-expanded', String(expanded));
+        button.textContent = expanded ? T.showLess : T.showMore;
+      }
+    }
+  }
+
+  function togglePostExpansion(event) {
+    const button = event.target.closest?.('.xg-expand');
+    if (!button) return;
+    event.preventDefault(); event.stopPropagation();
+    const body = button.closest('.xg-post-body');
+    const expand = body.dataset.collapsed === 'true';
+    body.dataset.collapsed = String(!expand);
+    button.setAttribute('aria-expanded', String(expand));
+    button.textContent = expand ? T.showLess : T.showMore;
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     Post likes: one state per post, shared by every card and the lightbox
+     ═══════════════════════════════════════════════════════════════════════ */
+
+  const LIKE_CACHE_MS = 120_000;
+  const LIKE_READ_INTERVAL_MS = 1500;
+  const LIKE_HOVER_MS = 350;
+
+  async function fetchLikeState(id, viewerSession = ViewerSession.current()) {
+    const modern = XWebApi.active();
+    const variables = modern ? { restId: id, withFocalTweet: true } : {
+      tweetId: id, withCommunity: false, includePromotedContent: false, withVoice: false,
+    };
+    const json = await gql('TweetResultByRestId', variables, modern ? null : TIMELINE_FEATURES,
+      modern ? null : { withArticleRichContentState: false, withArticlePlainText: false, withGrokAnalyze: false },
+      { strict: true, timeoutMs: 20_000, xweb: modern, viewerSession });
+    const results = json.data?.tweet_result_by_rest_id || json.data?.tweetResult;
+    let tweet = results?.result;
+    if (tweet?.__typename === 'TweetWithVisibilityResults') tweet = tweet.tweet;
+    const liked = tweet?.perspective?.favorited ?? tweet?.legacy?.favorited;
+    const resultId = String(tweet?.rest_id || tweet?.legacy?.id_str || results?.rest_id || '');
+    if (resultId !== String(id) || typeof liked !== 'boolean') {
+      // An absent field means unknown, never "not liked". Do not inspect quoted posts.
+      const detail = !tweet ? T.likeMissingResult : resultId !== String(id) ? T.likeWrongPost : T.likeMissingFlag;
+      throw new ApiError(`${T.likeStateFailed} (TweetResultByRestId: ${detail})`);
+    }
+    const count = tweet.counts?.favorite_count ?? tweet.legacy?.favorite_count;
+    return { liked, count: Number.isFinite(count) && count >= 0 ? count : null };
+  }
+
+  async function setLikeState(id, liked, viewerSession = ViewerSession.current()) {
+    const operation = liked ? 'FavoriteTweet' : 'likeButtonControlUnfavoriteMutation';
+    const json = await gql(operation, { tweetId: id, engagementRequest: null }, null, null,
+      { method: 'POST', strict: true, timeoutMs: 20_000, xweb: true, viewerSession });
+    const result = json.data?.[liked ? 'favorite_tweet' : 'unfavorite_tweet'];
+    if (result !== 'Done') throw new ApiError(T.likeFailed);
+  }
+
+  const PostLikes = {
+    states: new Map(),
+    session: null,
+    readQueue: Promise.resolve(),
+    nextReadAt: 0,
+    readPausedUntil: 0,
+    writePausedUntil: 0,
+
+    syncSession() {
+      const session = ViewerSession.current();
+      if (session !== this.session) {
+        this.session = session;
+        this.states.clear();
+        this.readQueue = Promise.resolve();
+        this.nextReadAt = this.readPausedUntil = this.writePausedUntil = 0;
+      }
+      return session;
+    },
+
+    current(state) { return state.session === this.syncSession() && this.states.get(state.id) === state; },
+
+    get(tweet) {
+      const session = this.syncSession();
+      const id = String(tweet.id);
+      let state = this.states.get(id);
+      if (!state) {
+        state = { id, session, liked: typeof tweet.liked === 'boolean' ? tweet.liked : null,
+          count: tweet.favs || 0, checkedAt: 0, retryAt: 0, error: '', busy: false, readPromise: null,
+          revision: 0, needsVerification: false };
+        this.states.set(id, state);
+      }
+      return state;
+    },
+
+    fresh(state) { return !state.needsVerification && state.liked !== null && state.checkedAt > 0 && Date.now() - state.checkedAt < LIKE_CACHE_MS; },
+
+    refresh(state, { required = false, interested = () => true } = {}) {
+      if (!this.current(state)) return Promise.resolve(state);
+      if (this.fresh(state)) return Promise.resolve(state);
+      if (state.readPromise) {
+        // A click can join a queued hover; if the hover is cancelled, the click still gets a lookup.
+        return state.readPromise.then(() => required && !this.fresh(state) ? this.refresh(state, { required }) : state);
+      }
+      const revision = state.revision;
+      const obsolete = () => !this.current(state) || revision !== state.revision;
+      const cancelled = () => obsolete() || (!required && (state.busy || !interested()));
+      const run = async () => {
+        if (this.fresh(state) || cancelled()) return state;
+        const checkCooldown = () => {
+          const until = Math.max(this.readPausedUntil, state.retryAt);
+          if (until > Date.now()) throw new ApiError(state.error || T.likeStateFailed, { retryAt: until,
+            status: this.readPausedUntil > Date.now() ? 429 : undefined });
+        };
+        checkCooldown();
+        const wait = this.nextReadAt - Date.now();
+        if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+        if (cancelled()) return state;
+        checkCooldown();
+        this.nextReadAt = Date.now() + LIKE_READ_INTERVAL_MS;
+        try {
+          const result = await fetchLikeState(state.id, state.session);
+          if (obsolete()) return state;
+          state.liked = result.liked;
+          if (result.count !== null) state.count = result.count;
+          state.checkedAt = Date.now();
+          state.retryAt = 0;
+          state.error = '';
+          state.needsVerification = false;
+          return state;
+        } catch (error) {
+          if (obsolete()) return state;
+          state.retryAt = error.retryAt || Date.now() + 30_000;
+          if (error.status === 429) this.readPausedUntil = state.retryAt;
+          state.error = this.errorText(error, T.likeStateFailed);
+          throw error;
+        }
+      };
+      const request = this.readQueue.then(run);
+      this.readQueue = request.catch(() => {});
+      state.readPromise = request.finally(() => { state.readPromise = null; this.render(state); });
+      this.render(state);
+      return state.readPromise;
+    },
+
+    async toggle(state) {
+      if (!this.current(state) || state.busy) return;
+      state.busy = true;
+      state.error = '';
+      this.render(state);
+      let previous = null;
+      try {
+        if (!state.session.viewer || !csrfToken()) throw new ApiError(T.loginRequired);
+        if (this.writePausedUntil > Date.now()) throw new ApiError('rate-limited', { status: 429, retryAt: this.writePausedUntil });
+        // Timeline/previous write state is sufficient for a click. A best-effort hover lookup
+        // must not prevent a known action, even if that lookup is failing or still in flight.
+        if (state.liked === null || state.needsVerification) await this.refresh(state, { required: true });
+        if (!this.current(state)) return;
+        previous = { liked: state.liked, count: state.count };
+        state.revision++;
+        state.error = '';
+        state.retryAt = 0;
+        state.liked = !state.liked;
+        state.count = Math.max(0, state.count + (state.liked ? 1 : -1));
+        this.render(state);
+        await setLikeState(state.id, state.liked, state.session);
+        if (!this.current(state)) return;
+        state.checkedAt = Date.now();
+        state.retryAt = 0;
+        state.needsVerification = false;
+        showLikeNotice(state.liked ? T.likedSuccess : T.unlikedSuccess, { success: true });
+      } catch (error) {
+        if (!this.current(state)) return;
+        if (previous) {
+          Object.assign(state, previous);
+          // A network error may hide a successful write. Recheck before the next attempt.
+          state.checkedAt = 0;
+          state.needsVerification = true;
+          if (error.status === 429) this.writePausedUntil = error.retryAt || Date.now() + 60_000;
+        }
+        state.error = this.errorText(error, T.likeFailed);
+        showLikeNotice(state.error);
+      } finally {
+        state.busy = false;
+        this.render(state);
+      }
+    },
+
+    errorText(error, fallback) {
+      if (error.status === 429) return `${T.likeWait} ${Math.max(1, Math.ceil(((error.retryAt || Date.now() + 60_000) - Date.now()) / 1000))} ${T.seconds}.`;
+      const detail = userErrorMessage(error);
+      return detail === fallback ? fallback : `${fallback}: ${detail}`;
+    },
+
+    render(state) {
+      if (!this.current(state)) return;
+      // Query only live controls, so rebuilding or closing the gallery retains no detached DOM nodes.
+      for (const button of document.querySelectorAll(`.xg-like-button[data-tweet-id="${state.id}"]`)) renderLikeButton(button, state);
+    },
+  };
+
+  function renderLikeButton(button, state) {
+    const busy = state.busy || Boolean(state.readPromise);
+    const action = state.liked === null ? T.likeUnknown : state.liked ? T.unlike : T.like;
+    const title = state.error || (state.busy ? T.savingLike : state.readPromise ? T.checkingLike : action);
+    const html = `${state.liked === true ? ICONS.heartFilled : ICONS.heart}<span>${formatCount(state.count)}</span>`;
+    // Companions watch document mutations; do not write unchanged content on every render.
+    if (button.innerHTML !== html) button.innerHTML = html;
+    if (button.title !== title) button.title = title;
+    if (button.disabled !== state.busy) button.disabled = state.busy;
+    for (const [name, enabled] of [['xg-liked', state.liked === true], ['xg-like-unknown', state.liked === null], ['xg-like-error', Boolean(state.error)]]) {
+      if (button.classList.contains(name) !== enabled) button.classList.toggle(name, enabled);
+    }
+    const attributes = { 'aria-label': `${action} (${T.likes}: ${state.count})`, 'aria-busy': String(busy),
+      'aria-pressed': state.liked === null ? null : String(state.liked) };
+    for (const [name, value] of Object.entries(attributes)) {
+      if (button.getAttribute(name) === value) continue;
+      if (value === null) button.removeAttribute(name); else button.setAttribute(name, value);
+    }
+  }
+
+  function createLikeButton(tweet) {
+    const state = PostLikes.get(tweet);
+    const button = el('button', 'xg-likes xg-like-button');
+    button.type = 'button';
+    button.setAttribute('aria-keyshortcuts', 'L');
+    button.dataset.tweetId = state.id;
+    renderLikeButton(button, state);
+    let timer;
+    let hovered = false;
+    const interested = () => button.isConnected && (hovered || document.activeElement === button);
+    const schedule = () => {
+      clearTimeout(timer);
+      if (state.busy) return;
+      timer = setTimeout(() => {
+        if (!state.busy && interested()) PostLikes.refresh(state, { interested }).catch(() => {});
+      }, LIKE_HOVER_MS);
+    };
+    button.addEventListener('mouseenter', () => { hovered = true; schedule(); });
+    button.addEventListener('mouseleave', () => { hovered = false; if (document.activeElement !== button) clearTimeout(timer); });
+    button.addEventListener('focus', schedule);
+    button.addEventListener('blur', () => { if (!hovered) clearTimeout(timer); });
+    // The gallery lets Enter/Space through; keep the control's key events local.
+    button.addEventListener('keydown', (event) => event.stopPropagation());
+    button.addEventListener('click', (event) => {
+      event.preventDefault(); event.stopPropagation(); clearTimeout(timer);
+      void PostLikes.toggle(state);
+    });
+    return button;
+  }
+
+  let likeNoticeTimer;
+  function showLikeNotice(message, { success = false } = {}) {
+    const root = document.getElementById('xg-root');
+    if (!root) return;
+    let notice = root.querySelector('.xg-like-notice');
+    if (!notice) {
+      notice = el('div', 'xg-like-notice');
+      notice.setAttribute('role', 'status');
+      notice.setAttribute('aria-live', 'polite');
+      notice.setAttribute('aria-atomic', 'true');
+      root.append(notice);
+    }
+    notice.classList.toggle('xg-like-success', success);
+    notice.textContent = `${success ? '✓ ' : ''}${message}`;
+    clearTimeout(likeNoticeTimer);
+    likeNoticeTimer = setTimeout(() => notice.remove(), success ? 2400 : 6000);
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     Lightbox zoom and pan (all transforms stay inside the media viewport)
+     ═══════════════════════════════════════════════════════════════════════ */
+
+  class LightboxZoom {
+    constructor(lightbox, onZoom) {
+      this.lb = lightbox;
+      this.viewport = lightbox.querySelector('.xg-lb-viewport');
+      this.image = lightbox.querySelector('.xg-lb-img');
+      this.video = lightbox.querySelector('.xg-lb-video');
+      this.minus = lightbox.querySelector('.xg-zoom-out');
+      this.plus = lightbox.querySelector('.xg-zoom-in');
+      this.fit = lightbox.querySelector('.xg-zoom-fit');
+      this.onZoom = onZoom;
+      this.pointers = new Map();
+      this.scale = 1; this.x = 0; this.y = 0;
+      this.width = 1; this.height = 1;
+      this.geometry = null;
+      this.frame = null;
+      this.suppressClickUntil = 0;
+      this.image.draggable = false;
+      this.minus.addEventListener('click', () => this.zoomTo(this.scale / 1.4));
+      this.plus.addEventListener('click', () => this.zoomTo(this.scale * 1.4));
+      this.fit.addEventListener('click', () => this.reset());
+      this.viewport.addEventListener('dblclick', (e) => {
+        if (this.overVideoControls(e)) return;
+        e.preventDefault(); e.stopPropagation();
+        if (this.scale > 1) this.reset(); else this.zoomTo(2.5, e.clientX, e.clientY);
+      });
+      this.viewport.addEventListener('dragstart', (e) => e.preventDefault());
+      this.viewport.addEventListener('pointerdown', (e) => this.pointerDown(e));
+      this.viewport.addEventListener('pointermove', (e) => this.pointerMove(e));
+      for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        this.viewport.addEventListener(name, (e) => this.pointerEnd(e));
+      }
+      // Capturing the synthetic click prevents a pan from pausing a video or closing the viewer.
+      this.viewport.addEventListener('click', (e) => {
+        if (Date.now() < this.suppressClickUntil) { e.preventDefault(); e.stopImmediatePropagation(); }
+      }, true);
+      this.observer = new ResizeObserver(() => this.render());
+      this.observer.observe(this.viewport);
+    }
+
+    get media() { return this.image.hidden ? this.video : this.image; }
+
+    setMedia(width, height) {
+      this.width = Math.max(1, width || 1); this.height = Math.max(1, height || 1);
+      this.reset();
+    }
+
+    reset() {
+      if (this.frame !== null) cancelAnimationFrame(this.frame);
+      this.frame = null;
+      const captured = [...this.pointers.keys()];
+      this.pointers.clear();
+      for (const id of captured) {
+        if (this.viewport.hasPointerCapture?.(id)) this.viewport.releasePointerCapture(id);
+      }
+      this.scale = 1; this.x = 0; this.y = 0;
+      for (const media of [this.image, this.video]) media.style.transform = '';
+      this.render();
+    }
+
+    render() {
+      // Measure only when media/viewport changes, never on pointermove.
+      const vw = this.viewport.clientWidth, vh = this.viewport.clientHeight;
+      if (!vw || !vh) { this.geometry = null; return; }
+      const rect = this.viewport.getBoundingClientRect();
+      // Use metadata, not the loaded thumbnail's dimensions, so loading the original never jumps.
+      const fit = Math.min((vw - Math.min(32, vw / 4)) / this.width, vh / this.height,
+        this.media === this.image ? 1 : Infinity);
+      const w = this.width * fit, h = this.height * fit;
+      this.geometry = { vw, vh, w, h, left: rect.left, top: rect.top };
+      if (this.media.style.width !== `${w}px`) this.media.style.width = `${w}px`;
+      if (this.media.style.height !== `${h}px`) this.media.style.height = `${h}px`;
+      this.clampPan();
+      this.paint();
+    }
+
+    clampPan() {
+      if (!this.geometry) return;
+      const { vw, vh, w, h } = this.geometry;
+      const maxX = Math.max(0, (w * this.scale - vw) / 2);
+      const maxY = Math.max(0, (h * this.scale - vh) / 2);
+      this.x = clamp(this.x, -maxX, maxX); this.y = clamp(this.y, -maxY, maxY);
+    }
+
+    paint() {
+      if (!this.geometry) return;
+      const transform = `translate3d(${this.x}px, ${this.y}px, 0) scale(${this.scale})`;
+      if (this.media.style.transform !== transform) this.media.style.transform = transform;
+      for (const [name, enabled] of [['xg-zoomed', this.scale > 1], ['xg-panning', this.pointers.size > 0 && this.scale > 1]]) {
+        if (this.viewport.classList.contains(name) !== enabled) this.viewport.classList.toggle(name, enabled);
+      }
+      const percent = `${Math.round(this.scale * 100)}%`;
+      // Changing text wakes up document-wide observers (including gallery companions).
+      if (this.fit.textContent !== percent) this.fit.textContent = percent;
+      if (this.minus.disabled !== (this.scale <= 1)) this.minus.disabled = this.scale <= 1;
+      if (this.plus.disabled !== (this.scale >= 10)) this.plus.disabled = this.scale >= 10;
+    }
+
+    schedulePaint() {
+      if (this.frame !== null) return;
+      this.frame = requestAnimationFrame(() => { this.frame = null; this.paint(); });
+    }
+
+    zoomTo(scale, clientX, clientY, deferred = false) {
+      if (!this.geometry) this.render();
+      if (!this.geometry) return;
+      const next = clamp(scale, 1, 10);
+      const { left, top, vw, vh } = this.geometry;
+      const ax = (clientX ?? left + vw / 2) - left - vw / 2;
+      const ay = (clientY ?? top + vh / 2) - top - vh / 2;
+      const ratio = next / this.scale;
+      this.x = ax - (ax - this.x) * ratio;
+      this.y = ay - (ay - this.y) * ratio;
+      this.scale = next;
+      if (next === 1) { this.x = 0; this.y = 0; }
+      this.clampPan();
+      if (deferred) this.schedulePaint(); else this.paint();
+      this.onZoom?.(next);
+    }
+
+    wheel(e) {
+      const unit = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? this.geometry?.vh || 800 : 1;
+      const delta = e.deltaY || e.deltaX;
+      this.zoomTo(this.scale * Math.exp(clamp(-delta * unit * 0.002, -1.2, 1.2)), e.clientX, e.clientY, true);
+    }
+
+    overVideoControls(e) {
+      if (e.target !== this.video || !this.video.controls) return false;
+      const rect = this.video.getBoundingClientRect();
+      // Native control events are retargeted to <video>; keep the bottom control strip interactive.
+      return e.clientY >= Math.min(rect.bottom, this.viewport.getBoundingClientRect().bottom) - 56;
+    }
+
+    pointerDown(e) {
+      if (this.overVideoControls(e) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (this.scale === 1 && e.pointerType !== 'touch') return;
+      if (this.pointers.size >= 2) return;
+      // Refresh the origin once at gesture start in case surrounding controls changed size.
+      if (this.pointers.size === 0) this.render();
+      e.preventDefault();
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      this.viewport.setPointerCapture(e.pointerId);
+      if (this.pointers.size === 2) this.suppressClickUntil = Date.now() + 500;
+      this.paint();
+    }
+
+    pointerMove(e) {
+      const previous = this.pointers.get(e.pointerId);
+      if (!previous) return;
+      e.preventDefault();
+      const before = [...this.pointers.values()];
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const after = [...this.pointers.values()];
+      if (after.length === 2) {
+        const distance = (p) => Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+        const midpoint = (p) => ({ x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2 });
+        const a = midpoint(before), b = midpoint(after);
+        this.zoomTo(this.scale * distance(after) / Math.max(1, distance(before)), a.x, a.y, true);
+        this.x += b.x - a.x; this.y += b.y - a.y;
+        this.suppressClickUntil = Date.now() + 500;
+      } else if (this.scale > 1) {
+        this.x += e.clientX - previous.x; this.y += e.clientY - previous.y;
+        if (Math.hypot(e.clientX - previous.x, e.clientY - previous.y) > 0) this.suppressClickUntil = Date.now() + 500;
+      }
+      this.clampPan();
+      this.schedulePaint();
+    }
+
+    pointerEnd(e) {
+      if (!this.pointers.has(e.pointerId)) return;
+      this.pointers.delete(e.pointerId);
+      if (this.viewport.hasPointerCapture?.(e.pointerId)) this.viewport.releasePointerCapture(e.pointerId);
+      this.schedulePaint();
+    }
   }
 
   /* ═══════════════════════════════════════════════════════════════════════
@@ -694,6 +2423,7 @@
   // What a download fetches: always the original. Photos use name=orig in the format X stored them in
   // (never a resized small/medium/large variant); videos and GIFs use the highest-bitrate mp4 that X offers.
   function downloadTarget(item) {
+    if (item.media.kind === 'text') return null;
     const { tweet, media } = item;
     const isVideo = media.kind !== 'photo';
     const url = isVideo ? media.videoUrl : mediaUrl(media, 'orig');
@@ -702,7 +2432,9 @@
   }
 
   async function downloadItem(item, button) {
-    const { url, name } = downloadTarget(item);
+    const target = downloadTarget(item);
+    if (!target) return;
+    const { url, name } = target;
     button?.classList.add('xg-busy');
 
     const viaBlob = async () => {
@@ -761,6 +2493,20 @@
     window.open(url, '_blank', 'noopener');
   }
 
+  function openInForeground(url) {
+    if (GM.openInTab) {
+      try { GM.openInTab(url, { active: true, insert: true, setParent: true }); return; } catch { /* fall back */ }
+    }
+    window.open(url, '_blank', 'noopener')?.focus?.();
+  }
+
+  function openComments(event) {
+    const link = event.target.closest?.('a.xg-comments');
+    if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault(); event.stopPropagation();
+    openInForeground(link.href);
+  }
+
   /* ═══════════════════════════════════════════════════════════════════════
      Styles
      ═══════════════════════════════════════════════════════════════════════ */
@@ -768,6 +2514,8 @@
   const CSS = `
 html.xg-lock { overflow: hidden !important; }
 #xg-root { position: fixed; inset: 0; z-index: 2147483000; overflow-y: auto; overflow-x: hidden; background: var(--xg-bg); color: var(--xg-text);
+  --xg-bottom-clearance: calc(80px + env(safe-area-inset-bottom, 0px));
+  scroll-padding-bottom: var(--xg-bottom-clearance); padding-bottom: var(--xg-bottom-clearance);
   font-family: TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 15px; line-height: 20px;
   -webkit-font-smoothing: antialiased; overscroll-behavior: contain; }
 #xg-root *, #xg-root *::before, #xg-root *::after { box-sizing: border-box; }
@@ -832,10 +2580,20 @@ html.xg-lock { overflow: hidden !important; }
 .xg-volume-slider:focus-visible { box-shadow: 0 0 0 2px var(--xg-bg), 0 0 0 4px var(--xg-accent); }
 .xg-volume-value { min-width: 42px; text-align: right; color: var(--xg-text2); font-size: 14px; font-variant-numeric: tabular-nums; }
 
-.xg-grid { position: relative; margin: ${GRID_GAP}px; }
+.xg-grid { position: relative; isolation: isolate; margin: ${GRID_GAP}px; }
 .xg-card { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: var(--xg-surface);
-  outline: 1px solid transparent; transition: outline-color .2s; }
+  contain: layout paint; content-visibility: auto; outline: 1px solid transparent; transition: outline-color .2s; }
 .xg-card:hover { outline-color: var(--xg-border); }
+.xg-card.xg-key-selected { z-index: 3; outline-color: transparent; }
+/* A foreground ring stays visible over positioned/filtered media and video previews. */
+.xg-card.xg-key-selected::after { content: ''; position: absolute; inset: 0; z-index: 4; box-sizing: border-box;
+  border: 4px solid var(--xg-accent); border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.85), inset 0 0 0 2px rgba(255,255,255,.8); }
+.xg-post-outline { position: absolute; z-index: 2; overflow: visible; pointer-events: none; }
+#xg-root .xg-post-outline path { fill: none; stroke: currentColor; stroke-width: 3; stroke-opacity: .7;
+  stroke-linejoin: round; stroke-linecap: round; transition: stroke-opacity .15s, stroke-width .15s; }
+#xg-root .xg-post-outline.xg-post-outline-active path { stroke-opacity: .95; stroke-width: 4; }
+@media (prefers-reduced-motion: reduce) { #xg-root .xg-post-outline path { transition: none; } }
 .xg-media { display: block; position: relative; height: var(--xg-img-h); background: var(--xg-surface2); overflow: hidden; }
 .xg-img { display: block; width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; opacity: 0; transition: opacity .25s, filter .2s; }
 #xg-root.xg-rows .xg-img { object-fit: contain; }
@@ -875,7 +2633,24 @@ html.xg-lock { overflow: hidden !important; }
 .xg-card-prev { left: 4px; } .xg-card-next { right: 4px; }
 .xg-meta { display: flex; align-items: center; gap: 8px; height: ${META_HEIGHT}px; padding: 0 6px 0 10px; color: var(--xg-text2); font-size: 13px; line-height: 16px; }
 .xg-likes { display: inline-flex; align-items: center; gap: 4px; }
-.xg-likes svg { width: 16px; height: 16px; }
+.xg-comments { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; white-space: nowrap; color: inherit; text-decoration: none; padding: 4px; margin: -4px; border-radius: 6px; }
+.xg-comments:hover { color: var(--xg-accent); background: var(--xg-hover); }
+.xg-comments:focus-visible { outline: 2px solid var(--xg-accent); outline-offset: 2px; }
+.xg-like-button { border: 0; background: transparent; color: inherit; font: inherit; padding: 4px;
+  margin-left: -4px; border-radius: 9999px; cursor: pointer; white-space: nowrap; }
+.xg-like-button:hover, .xg-like-button.xg-liked { color: #f91880; }
+.xg-like-button:hover { background: rgba(249,24,128,.12); }
+.xg-like-button:focus-visible { outline: 2px solid #f91880; outline-offset: 2px; }
+.xg-like-button[aria-busy="true"] svg { animation: xg-pulse .8s ease-in-out infinite; }
+.xg-like-button:disabled { cursor: progress; }
+.xg-like-button.xg-like-unknown svg { opacity: .55; }
+.xg-like-error { text-decoration: underline dotted; }
+.xg-like-notice { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2147483200;
+  max-width: min(560px, 90vw); padding: 12px 18px; border-radius: 12px; background: var(--xg-bg);
+  color: var(--xg-text); border: 1px solid var(--xg-border); box-shadow: var(--xg-shadow); font-size: 14px; pointer-events: none; }
+.xg-like-notice.xg-like-success { border-color: #00ba7c; }
+@media (prefers-reduced-motion: reduce) { .xg-like-button[aria-busy="true"] svg { animation: none; } }
+.xg-likes svg, .xg-comments svg { width: 16px; height: 16px; }
 .xg-date { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .xg-spacer { flex: 1; }
 .xg-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 9999px; border: 0; background: transparent;
@@ -884,13 +2659,18 @@ html.xg-lock { overflow: hidden !important; }
 .xg-icon-btn:hover { background: var(--xg-hover); color: var(--xg-text); }
 .xg-busy svg { animation: xg-pulse .8s ease-in-out infinite; }
 #xg-root.xg-narrow .xg-date { display: none; }
+#xg-root.xg-narrow .xg-meta .xg-comments { position: absolute; right: 8px; bottom: ${META_HEIGHT + 20}px; z-index: 1;
+  padding: 2px 6px; border-radius: 9999px; background: rgba(0,0,0,.65); color: #fff; pointer-events: none; }
 #xg-root.xg-compact .xg-meta { height: ${META_HEIGHT_COMPACT}px; font-size: 12px; padding: 0 4px 0 6px; gap: 4px; }
+#xg-root.xg-compact .xg-meta .xg-comments { bottom: ${META_HEIGHT_COMPACT + 20}px; }
 #xg-root.xg-compact .xg-likes svg { width: 14px; height: 14px; }
 #xg-root.xg-compact .xg-icon-btn { width: 24px; height: 24px; }
 #xg-root.xg-compact .xg-icon-btn svg { width: 15px; height: 15px; }
 #xg-root.xg-tiny .xg-icon-btn { display: none; }
 
 .xg-status { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 96px; padding: 24px 16px 40px; color: var(--xg-text2); text-align: center; }
+.xg-status[data-state="feed-paused"] { flex-wrap: wrap; }
+.xg-status[data-state="feed-paused"] > span { flex-basis: 100%; }
 .xg-api { position: fixed; right: 74px; bottom: 12px; z-index: 4; width: max-content; max-width: calc(100vw - 86px);
   border: 1px solid var(--xg-border); border-radius: 18px; background: var(--xg-bg); box-shadow: var(--xg-shadow);
   font-size: 13px; line-height: 18px; }
@@ -924,23 +2704,55 @@ html.xg-lock { overflow: hidden !important; }
 .xg-about-meta dt { color: var(--xg-text2); text-align: right; }
 .xg-about-meta dd { margin: 0; text-align: left; font-weight: 700; font-variant-numeric: tabular-nums; }
 .xg-about-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.xg-shortcuts { z-index: 2147483150; }
+.xg-shortcuts .xg-about-card { max-height: calc(100vh - 32px); overflow: auto; text-align: left; }
+.xg-shortcuts dl { display: grid; grid-template-columns: auto 1fr; gap: 10px 18px; font-size: 14px; }
+.xg-shortcuts dt { font-family: monospace; white-space: nowrap; }
+.xg-shortcuts dd { margin: 0; }
+.xg-shortcuts p { color: var(--xg-text2); font-size: 14px; line-height: 1.4; }
+.xg-link-settings { z-index: 2147483160; }
+.xg-link-settings .xg-about-card { max-height: calc(100vh - 32px); overflow: auto; text-align: left; }
+.xg-link-settings label { display: block; margin-top: 20px; font-size: 14px; font-weight: 700; }
+.xg-link-domain { display: block; width: 100%; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--xg-border); border-radius: 9px; background: var(--xg-surface); color: var(--xg-text); font: inherit; }
+.xg-link-domain:focus-visible { outline: 2px solid var(--xg-accent); outline-offset: 2px; }
+.xg-link-domain[aria-invalid="true"] { border-color: #f4212e; }
+.xg-link-hint, .xg-link-preview { margin: 12px 0; color: var(--xg-text2); font-size: 13px; line-height: 1.5; }
+.xg-link-preview { display: block; overflow-wrap: anywhere; user-select: text; }
+.xg-link-settings .xg-about-links { justify-content: flex-end; margin-top: 20px; }
 .xg-status .xg-pill { color: var(--xg-text); }
 .xg-spinner { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--xg-border); border-top-color: var(--xg-accent); animation: xg-spin .8s linear infinite; }
 @keyframes xg-spin { to { transform: rotate(360deg); } }
 @keyframes xg-pulse { 50% { opacity: .3; } }
 
-.xg-lb { position: fixed; inset: 0; z-index: 2147483100; display: flex; flex-direction: column; background: rgba(0,0,0,0.93); color: #e7e9ea; -webkit-user-select: none; user-select: none; touch-action: none; }
+.xg-lb { position: fixed; inset: 0; z-index: 2147483100; display: flex; flex-direction: column; contain: layout style; background: rgba(0,0,0,0.93); color: #e7e9ea; -webkit-user-select: none; user-select: none; touch-action: none; }
 .xg-lb-top { display: flex; align-items: center; gap: 8px; height: 53px; padding: 0 8px; flex: none; }
 .xg-lb-top .xg-round, .xg-lb-nav { color: #e7e9ea; }
 .xg-lb-top .xg-round:hover, .xg-lb-nav:hover { background: rgba(255,255,255,0.15); }
 .xg-lb-counter { color: #71767b; font-size: 14px; margin-left: 4px; }
+.xg-lb-group-counter { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; padding: 3px 7px; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; color: #c1c7cb; font-size: 13px; white-space: nowrap; }
+.xg-lb-group-counter svg { width: 14px; height: 14px; fill: currentColor; }
 .xg-lb-stage { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
-.xg-lb-img { max-width: calc(100vw - 32px); max-height: 100%; object-fit: contain; cursor: zoom-out; }
+.xg-lb-quick-like { position: absolute; top: 12px; left: 12px; z-index: 4; display: inline-flex; padding: 3px 9px; border: 1px solid rgba(255,255,255,.25); border-radius: 9999px; background: rgba(0,0,0,.75); color: #e7e9ea; font-size: 14px; }
+.xg-lb-quick-like .xg-like-button { margin: 0; }
+.xg-lb-quick-like svg { width: 19px; height: 19px; }
+.xg-lb-viewport { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  overflow: hidden; touch-action: none; }
+.xg-lb-img { max-width: calc(100vw - 32px); max-height: 100%; object-fit: contain; cursor: zoom-in; }
+.xg-lb-img.xg-lb-placeholder, .xg-lb-video.xg-lb-placeholder { filter: blur(2px); }
+.xg-lb-img, .xg-lb-video { flex: none; transform-origin: center; }
+.xg-lb-viewport.xg-zoomed .xg-lb-img, .xg-lb-viewport.xg-zoomed .xg-lb-video { will-change: transform; }
+.xg-lb-viewport.xg-zoomed, .xg-lb-viewport.xg-zoomed .xg-lb-img, .xg-lb-viewport.xg-zoomed .xg-lb-video { cursor: grab; }
+.xg-lb-viewport.xg-panning, .xg-lb-viewport.xg-panning .xg-lb-img, .xg-lb-viewport.xg-panning .xg-lb-video { cursor: grabbing; }
+.xg-zoom-controls { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+.xg-zoom-fit { min-width: 66px; border: 0; border-radius: 9999px; padding: 8px; color: inherit; background: transparent;
+  cursor: pointer; font-variant-numeric: tabular-nums; }
+.xg-zoom-fit:hover { background: rgba(255,255,255,.15); }
+.xg-zoom-controls button:disabled { opacity: .4; cursor: default; }
 .xg-lb-video { max-width: calc(100vw - 32px); max-height: 100%; outline: 0; background: #000; }
-.xg-lb-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 9999px; border: 0; background: rgba(0,0,0,0.5); cursor: pointer;
+.xg-lb-nav { z-index: 2; position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 9999px; border: 0; background: rgba(0,0,0,0.5); cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; }
 .xg-lb-nav svg { width: 22px; height: 22px; }
-.xg-lb-loader { position: absolute; top: 12px; right: 12px; width: 22px; height: 22px; border-width: 3px; border-color: rgba(255,255,255,.2); border-top-color: var(--xg-accent);
+.xg-lb-loader { z-index: 3; position: absolute; top: 12px; right: 12px; width: 22px; height: 22px; border-width: 3px; border-color: rgba(255,255,255,.2); border-top-color: var(--xg-accent);
   pointer-events: none; animation: xg-spin .8s linear infinite, xg-appear .2s ease-out .15s both; }
 @keyframes xg-appear { from { opacity: 0; } to { opacity: 1; } }
 .xg-lb-prev { left: 12px; } .xg-lb-next { right: 12px; }
@@ -952,8 +2764,100 @@ html.xg-lock { overflow: hidden !important; }
 .xg-lb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .xg-lb-actions .xg-pill { color: #e7e9ea; border-color: #536471; }
 .xg-lb-actions .xg-pill:hover { background: rgba(255,255,255,0.1); }
-@media (max-width: 900px) { .xg-lb-stats { display: none; } .xg-heading-text { display: none; } }
+@media (max-width: 900px) { .xg-lb-stats > span:not(.xg-comments) { display: none; } .xg-lb-stats { gap: 10px; } .xg-heading-text { display: none; } }
 @media (max-width: 640px) { .xg-lb-text { display: none; } }
+/* Post content is selectable and can scroll independently of zoom/pan. */
+.xg-post { min-width: 0; color: inherit; font-size: 15px; line-height: 21px; overflow-wrap: anywhere; }
+.xg-post a { color: var(--xg-accent); text-decoration: none; }
+.xg-post a:hover { text-decoration: underline; }
+.xg-post-author { display: flex; gap: 9px; align-items: flex-start; margin-bottom: 10px; }
+.xg-author-avatar { width: 36px; height: 36px; object-fit: cover; flex: none; border-radius: 50%; }
+.xg-avatar-empty { background: var(--xg-border); }
+.xg-author-info { min-width: 0; flex: 1; }
+.xg-post .xg-author-link { display: flex; flex-wrap: wrap; gap: 2px 6px; color: inherit; }
+.xg-author-name { font-weight: 700; }
+.xg-author-handle, .xg-post .xg-post-date { color: var(--xg-text2); font-size: 12px; line-height: 17px; }
+.xg-post-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
+.xg-post-body[data-collapsed="true"] > .xg-post-copy { max-height: var(--xg-text-max-height, 75vh); max-height: var(--xg-text-max-height, 75dvh); overflow: hidden; }
+.xg-expand { border: 0; padding: 5px 0; color: var(--xg-accent); background: none; font: inherit; cursor: pointer; text-align: start; }
+.xg-expand:hover { text-decoration: underline; }
+.xg-quoted-post { border: 1px solid var(--xg-border); border-radius: 14px; padding: 12px; margin-top: 12px; overflow: hidden; }
+.xg-post-quote { font-size: 14px; line-height: 20px; }
+.xg-post-quote .xg-author-avatar { width: 26px; height: 26px; }
+.xg-quote-unavailable { color: var(--xg-text2); font-size: 14px; }
+.xg-quote-media { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 3px; margin-top: 10px; border-radius: 9px; overflow: hidden; }
+.xg-quote-media[data-count="1"] { grid-template-columns: 1fr; }
+.xg-quote-media a { position: relative; display: block; height: 110px; background: var(--xg-surface2); }
+.xg-quote-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.xg-quote-media span { position: absolute; inset: 0; display: grid; place-items: center; color: white; background: rgba(0,0,0,.15); }
+.xg-quote-media svg { width: 28px; height: 28px; }
+.xg-card-text { display: none; flex: none; position: relative; height: ${CARD_TEXT_HEIGHT}px; padding: 3px 10px; font-size: 13px; line-height: 18px; color: var(--xg-text); z-index: 3; }
+.xg-card-text-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xg-card-text-panel { position: absolute; bottom: 0; left: 0; right: 0; height: var(--xg-caption-height, ${CARD_TEXT_HEIGHT}px); box-sizing: border-box; padding: 3px 10px; background: var(--xg-surface); opacity: 0; overflow: hidden; pointer-events: none; transition: height .18s ease, opacity .14s ease, box-shadow .18s ease; }
+.xg-card-text-copy { display: block; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.xg-caption-expanded .xg-card-text-panel { opacity: 1; pointer-events: auto; overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 -4px 14px rgba(0,0,0,.3); }
+.xg-card-text:focus-visible { outline: 2px solid var(--xg-accent); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .xg-card-text-panel { transition: none; } }
+.xg-feed-authors { display: inline-flex; align-items: center; flex: none; padding: 0 4px 4px 0; }
+.xg-card > .xg-feed-authors { position: absolute; top: 8px; left: 8px; z-index: 2; }
+.xg-feed-avatar { position: relative; display: inline-flex; width: 30px; height: 30px; flex: none; border: 2px solid var(--xg-bg); border-radius: 50%; background: var(--xg-surface); color: var(--xg-text); box-shadow: 0 1px 5px rgba(0,0,0,.4); text-decoration: none; }
+.xg-feed-avatar + .xg-feed-avatar { margin-left: -5px; }
+.xg-feed-avatar img, .xg-feed-avatar-fallback { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.xg-feed-avatar-fallback { display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+.xg-feed-repost { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: #00ba7c; color: #000; border: 1px solid var(--xg-bg); }
+.xg-feed-repost svg { width: 11px; height: 11px; }
+.xg-show-text .xg-card-text { display: block; }
+.xg-media, .xg-meta { flex-shrink: 0; }
+button.xg-count { border: 1px solid rgba(255,255,255,.3); cursor: pointer; pointer-events: auto; z-index: 2; }
+button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9); outline: 2px solid var(--xg-accent); outline-offset: 1px; }
+.xg-quote-indicator { position: absolute; top: calc(var(--xg-img-h) - 32px); right: 8px; z-index: 1; display: flex; padding: 4px; border-radius: 50%; background: rgba(0,0,0,.7); color: #fff; pointer-events: none; }
+.xg-quote-indicator svg { width: 17px; height: 17px; }
+.xg-text-surface { flex: 1; height: auto; min-height: 0; overflow: hidden; background: var(--xg-surface); cursor: pointer; -webkit-user-select: text; user-select: text; }
+.xg-text-content { padding: 14px; }
+.xg-text-content .xg-post-author { padding-right: 18px; }
+.xg-text-card .xg-quote-indicator { top: 10px; right: 8px; }
+.xg-text-clipped .xg-text-surface::after { content: ''; position: absolute; inset: auto 0 0; height: 48px; background: linear-gradient(transparent, var(--xg-surface)); pointer-events: none; }
+.xg-read-post { display: none; position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%); z-index: 1; max-width: calc(100% - 16px); border: 1px solid var(--xg-border); border-radius: 20px; padding: 4px 10px; background: var(--xg-surface); color: var(--xg-accent); cursor: pointer; font: inherit; font-size: 12px; white-space: nowrap; }
+.xg-text-clipped .xg-read-post { display: block; }
+.xg-post-measure { position: absolute; top: 0; left: -100000px; visibility: hidden; pointer-events: none; contain: layout style; }
+.xg-lb { display: grid; grid-template-columns: minmax(0,1fr) minmax(300px,380px); grid-template-rows: 53px minmax(0,1fr); touch-action: auto; }
+.xg-lb-top { grid-column: 1 / -1; }
+.xg-lb-stage { grid-column: 1; grid-row: 2; min-width: 0; }
+.xg-lb-img, .xg-lb-video { max-width: calc(100% - 24px); }
+.xg-lb-drawer { grid-column: 2; grid-row: 2; position: relative; min-height: 0; min-width: 0; z-index: 2; }
+.xg-lb-bottom { height: 100%; box-sizing: border-box; display: block; min-height: 0; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-user-select: text; user-select: text; padding: 20px 18px 28px; background: var(--xg-bg); color: var(--xg-text); border-left: 1px solid var(--xg-border); }
+.xg-lb-drawer-toggle { position: absolute; top: 8px; left: -40px; width: 34px; height: 32px; z-index: 6; padding: 0; border: 1px solid var(--xg-border); border-radius: 9px; background: var(--xg-surface); color: var(--xg-text); font: 700 15px monospace; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+.xg-lb-drawer-toggle:hover { background: var(--xg-surface2); }
+.xg-lb-drawer-toggle:focus-visible { outline: 2px solid var(--xg-accent); outline-offset: 2px; }
+.xg-lb-bottom[hidden], .xg-lb-drawer-toggle[hidden] { display: none; }
+.xg-lb-drawer-hidden { grid-template-columns: minmax(0,1fr) 0px; }
+.xg-repost-indicator { display: inline-flex; flex-shrink: 0; color: #00ba7c; }
+.xg-repost-indicator svg { width: 16px; height: 16px; }
+.xg-repost-label { display: flex; align-items: center; gap: 7px; margin-bottom: 10px; color: var(--xg-text2); font-size: 13px; }
+.xg-repost-label svg { width: 16px; height: 16px; flex-shrink: 0; }
+.xg-lb-text { display: block; white-space: normal; overflow: visible; font-size: 15px; }
+.xg-lb-stats { flex-wrap: wrap; gap: 14px; margin-top: 18px; padding: 14px 0; border-top: 1px solid var(--xg-border); color: var(--xg-text2); }
+.xg-lb-stats > span { display: inline-flex !important; }
+.xg-lb-actions .xg-pill { color: var(--xg-text); border-color: var(--xg-border); }
+.xg-lb-actions .xg-pill:hover { background: var(--xg-hover); }
+.xg-lb-text-only { grid-template-columns: minmax(0,1fr); }
+.xg-lb-text-only .xg-lb-stage { grid-area: 1 / 1 / -1 / -1; position: absolute; inset: 53px 0 0; pointer-events: none; }
+.xg-lb-text-only .xg-lb-viewport { display: none; }
+.xg-lb-text-only .xg-lb-nav { pointer-events: auto; }
+.xg-lb-text-only .xg-lb-drawer { grid-column: 1; grid-row: 2; width: min(720px, calc(100% - 116px)); margin: 0 auto; }
+.xg-lb-text-only .xg-lb-bottom { border: 1px solid var(--xg-border); border-radius: 16px 16px 0 0; }
+@media (max-width: 900px) {
+  .xg-lb { grid-template-columns: minmax(0,1fr); grid-template-rows: 53px minmax(100px,1fr) minmax(0,40vh); }
+  .xg-lb-drawer { grid-column: 1; grid-row: 3; }
+  .xg-lb-bottom { border-left: 0; border-top: 1px solid var(--xg-border); padding: 14px 16px 24px; }
+  .xg-lb-text { display: block; }
+  .xg-lb-text-only { grid-template-rows: 53px minmax(0,1fr); }
+  .xg-lb-text-only .xg-lb-drawer { width: calc(100% - 96px); }
+  .xg-lb-drawer-toggle { left: 12px; top: -38px; }
+  .xg-lb.xg-lb-drawer-hidden { grid-template-columns: minmax(0,1fr); grid-template-rows: 53px minmax(0,1fr) 0px; }
+  .xg-lb-text-only .xg-lb-prev { left: 2px; } .xg-lb-text-only .xg-lb-next { right: 2px; }
+}
+
 `;
 
   function injectStyles() {
@@ -966,47 +2870,177 @@ html.xg-lock { overflow: hidden !important; }
      Gallery overlay
      ═══════════════════════════════════════════════════════════════════════ */
 
+  // Union the cards and their shared gutters, rather than outlining a bounding box
+  // that could include another post when a group wraps or masonry leaves a step.
+  function postOutlineContours(cards) {
+    const snap = (n) => Math.round(n * 100) / 100;
+    const rects = cards.map(({ x, y, width, height }) => ({
+      x1: snap(x - 1), y1: snap(y - 1), x2: snap(x + width + 1), y2: snap(y + height + 1),
+    }));
+    const count = rects.length;
+    for (let i = 0; i < count; i++) for (let j = i + 1; j < count; j++) {
+      const a = rects[i], b = rects[j];
+      const x1 = Math.max(a.x1, b.x1), x2 = Math.min(a.x2, b.x2);
+      const y1 = Math.max(a.y1, b.y1), y2 = Math.min(a.y2, b.y2);
+      const dx = x1 - Math.min(a.x2, b.x2), dy = y1 - Math.min(a.y2, b.y2);
+      if (dx > 0 && dx <= GRID_GAP - 1 && y2 > y1) {
+        rects.push({ x1: Math.min(a.x2, b.x2), x2: x1, y1, y2 });
+      }
+      if (dy > 0 && dy <= GRID_GAP - 1 && x2 > x1) {
+        rects.push({ x1, x2, y1: Math.min(a.y2, b.y2), y2: y1 });
+      }
+    }
+    const xs = [...new Set(rects.flatMap((r) => [r.x1, r.x2]))].sort((a, b) => a - b);
+    const ys = [...new Set(rects.flatMap((r) => [r.y1, r.y2]))].sort((a, b) => a - b);
+    const nx = xs.length - 1, ny = ys.length - 1;
+    if (nx < 1 || ny < 1) return [];
+    const filled = new Uint8Array(nx * ny);
+    for (const r of rects) {
+      const x1 = xs.indexOf(r.x1), x2 = xs.indexOf(r.x2);
+      for (let y = ys.indexOf(r.y1); y < ys.indexOf(r.y2); y++) {
+        filled.fill(1, y * nx + x1, y * nx + x2);
+      }
+    }
+    const occupied = (x, y) => x >= 0 && y >= 0 && x < nx && y < ny && filled[y * nx + x];
+    const edges = [], outgoing = new Map();
+    const edge = (x, y, xx, yy, dir) => {
+      const from = y * (nx + 1) + x, to = yy * (nx + 1) + xx;
+      const e = { from, to, dir, point: [xs[x], ys[y]], used: false };
+      edges.push(e);
+      if (!outgoing.has(from)) outgoing.set(from, []);
+      outgoing.get(from).push(e);
+    };
+    // Clockwise edges keep the occupied area on their right.
+    for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) if (occupied(x, y)) {
+      if (!occupied(x, y - 1)) edge(x, y, x + 1, y, 0);
+      if (!occupied(x + 1, y)) edge(x + 1, y, x + 1, y + 1, 1);
+      if (!occupied(x, y + 1)) edge(x + 1, y + 1, x, y + 1, 2);
+      if (!occupied(x - 1, y)) edge(x, y + 1, x, y, 3);
+    }
+    const contours = [], turnPriority = [1, 0, 3, 2];
+    for (const start of edges) {
+      if (start.used) continue;
+      const points = [];
+      let e = start;
+      do {
+        e.used = true;
+        points.push(e.point);
+        if (e.to === start.from) break;
+        // At a diagonal touch, keep separate regions separate by turning right.
+        const options = (outgoing.get(e.to) || []).filter((next) => !next.used);
+        const dir = e.dir;
+        e = options.sort((a, b) => turnPriority[(a.dir - dir + 4) % 4] - turnPriority[(b.dir - dir + 4) % 4])[0];
+      } while (e);
+      contours.push(points.filter((p, i) => {
+        const a = points[(i + points.length - 1) % points.length], b = points[(i + 1) % points.length];
+        return (p[0] - a[0]) * (b[1] - p[1]) !== (p[1] - a[1]) * (b[0] - p[0]);
+      }));
+    }
+    return contours;
+  }
+
+  function roundedPostOutline(contours, x, y) {
+    const point = (p) => `${Math.round((p[0] - x) * 100) / 100} ${Math.round((p[1] - y) * 100) / 100}`;
+    return contours.map((points) => points.map((p, i) => {
+      const a = points[(i + points.length - 1) % points.length], b = points[(i + 1) % points.length];
+      const before = Math.hypot(p[0] - a[0], p[1] - a[1]), after = Math.hypot(b[0] - p[0], b[1] - p[1]);
+      const r = Math.min(13, before / 2, after / 2);
+      const entry = [p[0] + (a[0] - p[0]) * r / before, p[1] + (a[1] - p[1]) * r / before];
+      const leave = [p[0] + (b[0] - p[0]) * r / after, p[1] + (b[1] - p[1]) * r / after];
+      return `${i ? 'L' : 'M'}${point(entry)}Q${point(p)} ${point(leave)}`;
+    }).join('') + 'Z').join('');
+  }
+
   class Gallery {
+    get isArtistFeed() { return !this.isHome && settings.source === 'feed'; }
+    get isFeed() { return this.isHome || this.isArtistFeed; }
+
     constructor() {
       this.root = null;
       this.isOpen = false;
+      this.viewerSession = ViewerSession.current();
       this.session = 0;
       this.retryTimer = null;
       this.resetState();
       this.onKeyDown = this.onKeyDown.bind(this);
-      this.onResize = debounce(() => this.layout(), 100);
+      this.onResize = debounce(() => { this.layout(); if (this.lightboxIndex >= 0) refreshPostExpansion(this.lb?.querySelector('.xg-lb-text')); }, 100);
       this.scheduleLayout = debounce(() => this.layout(), 30);
       this.onExternalHide = debounce(() => { this.layout(); this.renderHeading(); }, 30);
+      this.onPageHide = () => this.saveReadingProgress();
+      this.onVisibilityChange = () => { if (this.checkViewer() && document.visibilityState === 'hidden') this.saveReadingProgress(); };
+      this.onViewerFocus = () => this.checkViewer();
+      this.onViewerInput = (event) => {
+        if (this.isOpen && !this.checkViewer()) { event.preventDefault(); event.stopImmediatePropagation(); }
+      };
     }
 
     resetState() {
+      this.homeRequest?.abort();
+      this.homeRequest = null;
+      if (this.progressTimer) clearTimeout(this.progressTimer);
+      this.progressTimer = null;
+      this.progressEnabled = false;
+      this.progressReady = false;
+      this.restoringProgress = false;
+      this.progressTouchedAt = 0;
+      this.progressSignature = '';
+      this.progressErrorShown = false;
+      this.resumePaused = false;
+      this.lastPage = null;
       this.stopPreview();
+      this.expandedCaption = null;
       this.items = [];
       this.cardSelections = new Map();
+      this.collapseOverrides = new Map();
       this.itemIds = new Set();
       this.keyIndex = new Map();     // media_key -> item (exact duplicates)
       this.signed = [];              // items with computed signatures
       this.postIds = new Set();
       this.groupHeaders = new Map();  // month key -> header element
+      for (const outline of this.postOutlines?.values() || []) outline.svg.remove();
+      this.postOutlines = new Map();  // post id -> cached decorative outline
       this.ordered = null;            // items in on-screen order (set by layout)
+      this.navigationOrder = null;
+      this.gridOrder = [];
+      this.gridIndex = new Map();
+      this.visibleIndex = new Map();
+      this.navigationViewport = null;
       this.source = null;             // resolved source for this pagination session
       this.cursor = null;
       this.ended = false;
       this.loading = false;
       this.emptyPages = 0;
+      this.feedSeenTweetIds = [];
+      this.feedCursors = new Set();
+      this.feedPageYield = [];
+      this.feedPauseReason = null;
       this.paused = false;
       this.lightboxIndex = -1;
+      this.selectedItem = null;
+      this.previewFromNavigation = false;
       if (this.retryTimer) clearInterval(this.retryTimer);
       this.retryTimer = null;
     }
 
     /* ── lifecycle ─────────────────────────────────────────────────────── */
 
-    async open(screenName, { pushHistory = true } = {}) {
+    checkViewer() {
+      if (this.viewerSession === ViewerSession.current()) return true;
+      if (this.isOpen) {
+        this.close({ fromPopState: true });
+        if (location.hash === '#gallery') history.replaceState(history.state, '', `${location.pathname}${location.search}`);
+      }
+      return false;
+    }
+
+    async open(screenName, { pushHistory = true, homeFeed = null } = {}) {
       if (this.isOpen) return;
+      this.viewerSession = ViewerSession.current();
       injectStyles();
       this.isOpen = true;
       this.screenName = screenName;
+      this.isHome = homeFeed !== null;
+      this.homeFeed = homeFeed === 'following' ? 'following' : 'for-you';
       this.user = null;
       this.session++;
       const session = this.session;
@@ -1016,39 +3050,62 @@ html.xg-lock { overflow: hidden !important; }
       document.documentElement.classList.add('xg-lock');
       document.addEventListener('keydown', this.onKeyDown, true);
       window.addEventListener('resize', this.onResize);
+      window.visualViewport?.addEventListener('resize', this.onResize);
+      window.addEventListener('pagehide', this.onPageHide);
+      document.addEventListener('visibilitychange', this.onVisibilityChange);
+      window.addEventListener('focus', this.onViewerFocus);
+      document.addEventListener('click', this.onViewerInput, true);
+      document.addEventListener('pointerdown', this.onViewerInput, true);
+      this.viewerTimer = setInterval(this.onViewerFocus, 1000);
 
       if (pushHistory && location.hash !== '#gallery') history.pushState({ xgGallery: true }, '', `${location.pathname}${location.search}#gallery`);
       this.pushedHistory = pushHistory && history.state?.xgGallery === true;
 
       this.layout();
       this.setStatus('loading');
+      if (this.isHome) { this.loadMore(); return; }
       try {
         const user = await fetchUser(screenName);
-        if (session !== this.session) return;
+        if (session !== this.session || !this.checkViewer()) return;
         this.user = user;
+        this.progressEnabled = Boolean(this.viewerSession.viewer);
+        this.progressTouchedAt = Date.now();
         this.renderHeading();
-        this.loadMore();
+        if (!this.restoreReadingProgress()) this.loadMore();
       } catch (e) {
-        if (session === this.session) this.showError(e);
+        if (session === this.session && this.checkViewer()) this.showError(e);
       }
     }
 
     close({ fromPopState = false } = {}) {
       if (!this.isOpen) return;
+      this.saveReadingProgress();
       this.isOpen = false;
       this.session++;
+      this.closeLinkSettings();
+      this.closeShortcutHelp();
       this.closeLightbox();
       this.closeAbout();
       this.stopPreview();
       this.observer?.disconnect();
       this.hideObserver?.disconnect();
+      this.navigationObserver?.disconnect();
       ApiStatus.onChange = null;
       this.apiPanel = null;
       this.root?.remove();
       this.root = null;
+      this.header = null;
       document.documentElement.classList.remove('xg-lock');
       document.removeEventListener('keydown', this.onKeyDown, true);
       window.removeEventListener('resize', this.onResize);
+      window.visualViewport?.removeEventListener('resize', this.onResize);
+      window.removeEventListener('pagehide', this.onPageHide);
+      document.removeEventListener('visibilitychange', this.onVisibilityChange);
+      window.removeEventListener('focus', this.onViewerFocus);
+      document.removeEventListener('click', this.onViewerInput, true);
+      document.removeEventListener('pointerdown', this.onViewerInput, true);
+      clearInterval(this.viewerTimer);
+      this.viewerTimer = null;
       this.resetState();
       if (!fromPopState && location.hash === '#gallery') {
         if (this.pushedHistory) history.back();
@@ -1057,34 +3114,454 @@ html.xg-lock { overflow: hidden !important; }
     }
 
     onKeyDown(e) {
-      // Typing in inputs is left alone, except Escape closing the volume popover from its slider.
-      if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !(e.key === 'Escape' && this.volumeMenu && !this.volumeMenu.hidden)) return;
-      if (this.about) {
-        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.closeAbout(); }
-        return;
-      }
-      if (this.lightboxIndex >= 0) {
-        if (e.key === 'Escape') { e.preventDefault(); this.closeLightbox(); }
-        else if (e.key === 'ArrowLeft') { e.preventDefault(); this.stepLightbox(-1); }
-        else if (e.key === 'ArrowRight') { e.preventDefault(); this.stepLightbox(1); }
-        else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.code === 'KeyC' || e.key.toLowerCase() === 'c') &&
-          !e.target?.isContentEditable && !window.getSelection()?.toString() &&
-          this.visibleItems()[this.lightboxIndex]?.media.kind === 'photo') {
-          e.preventDefault();
-          if (!e.repeat) this.copyLightboxPhoto();
+      if (!this.checkViewer()) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      const consume = () => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation?.(); };
+      const letter = /^Key[A-Z]$/.test(e.code || '') ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();
+      const modified = e.ctrlKey || e.metaKey || e.altKey;
+      const typing = e.target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')
+        || e.target?.closest?.('[role="textbox"]');
+      if (this.linkSettings) {
+        if (e.key === 'Escape') { consume(); this.closeLinkSettings(); }
+        else if (e.key === 'Tab') {
+          const controls = [...this.linkSettings.querySelectorAll('button, input')];
+          const index = controls.indexOf(document.activeElement);
+          if (index < 0 || (e.shiftKey ? index === 0 : index === controls.length - 1)) {
+            consume(); controls[e.shiftKey ? controls.length - 1 : 0]?.focus();
+          }
         }
-        e.stopPropagation();
+        e.stopPropagation(); e.stopImmediatePropagation?.();
         return;
       }
-      if (e.key === 'Escape' && (!this.sourceMenu.hidden || !this.sortMenu.hidden || !this.multiMenu.hidden || !this.repliesMenu.hidden || !this.volumeMenu.hidden)) {
-        e.preventDefault(); e.stopPropagation();
+      if (typing && !(e.key === 'Escape' && this.volumeMenu && !this.volumeMenu.hidden)) return;
+      if (this.shortcutHelp) {
+        if (e.key === 'Escape' || (!modified && e.key === '?')) { consume(); if (!e.repeat) this.closeShortcutHelp(); }
+        else if (e.key === 'Tab') {
+          const buttons = [...this.shortcutHelp.querySelectorAll('button')];
+          const index = buttons.indexOf(document.activeElement);
+          if (index < 0 || (e.shiftKey ? index === 0 : index === buttons.length - 1)) {
+            consume(); buttons[e.shiftKey ? buttons.length - 1 : 0]?.focus();
+          }
+        }
+        else e.stopPropagation();
+        return;
+      }
+      if (this.about) {
+        if (e.key === 'Escape') { consume(); this.closeAbout(); }
+        return;
+      }
+      // Preserve native activation of buttons/links. Holding Enter on a heart must not toggle repeatedly.
+      if ((e.key === 'Enter' || e.key === ' ') && e.target?.closest?.('button, a, [role="button"]')) {
+        if (e.repeat && e.target.closest('.xg-like-button')) consume();
+        return;
+      }
+      if (!modified && letter === 't') { consume(); if (!e.repeat) this.toggleCardText(); return; }
+      if (!modified && e.key === '?') { consume(); if (!e.repeat) this.openShortcutHelp(); return; }
+      const inViewer = this.lightboxIndex >= 0;
+      if (inViewer && !modified && letter === 'i') { consume(); if (!e.repeat) this.togglePostDrawer(); return; }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && letter === 'c' && !window.getSelection()?.toString()) {
+        const item = inViewer ? this.visibleItems()[this.lightboxIndex] : this.selectedGridItem();
+        if (item?.media.kind === 'photo') {
+          consume();
+          if (!e.repeat) { if (inViewer) this.copyLightboxPhoto(); else this.copySelectedPhoto(item); }
+          return;
+        }
+      }
+      if (modified) return;
+      if (inViewer && e.key === 'Escape') { consume(); this.closeLightbox(); return; }
+      if (inViewer && ['+', '=', '-', '0'].includes(e.key)) {
+        consume();
+        if (e.key === '0') this.zoom?.reset();
+        else this.zoom?.zoomTo(this.zoom.scale * (e.key === '-' ? 1 / 1.4 : 1.4));
+        return;
+      }
+      // Arrow keys on a focused native player still seek/adjust volume.
+      if (e.target?.tagName === 'VIDEO' && /^(Arrow|Home|End| )/.test(e.key)) { e.stopPropagation(); return; }
+      const previous = e.key === 'ArrowLeft' || letter === 'k';
+      const next = e.key === 'ArrowRight' || letter === 'j';
+      const endpoint = e.key === 'Home' ? 'first' : e.key === 'End' ? 'last' : null;
+      const inMenu = e.target?.closest?.('[role="menu"], .xg-api');
+      if ((previous || next || endpoint) && !inMenu) {
+        consume();
+        const delta = previous ? -1 : 1;
+        if (inViewer) {
+          const list = this.visibleItems();
+          if (list.length) this.stepLightbox(endpoint ? (endpoint === 'first' ? 0 : list.length - 1) - this.lightboxIndex : delta);
+        } else this.moveGridSelection(delta, endpoint);
+        return;
+      }
+      if (['l', 'd', 'o', 'c'].includes(letter) && !inMenu) {
+        consume();
+        if (e.repeat) return;
+        const item = inViewer ? this.visibleItems()[this.lightboxIndex] : this.selectedGridItem();
+        if (!item) { showLikeNotice(T.chooseItem); return; }
+        if (letter === 'l') void PostLikes.toggle(PostLikes.get(item.tweet));
+        else if (letter === 'd' && item.media.kind !== 'text') {
+          const button = inViewer ? this.lb?.querySelector('.xg-lb-dl') : item.el?.querySelector('.xg-dl');
+          if (button) button.click();
+        } else if (letter === 'o') openInBackground(item.tweet.url);
+        else if (letter === 'c') {
+          if (e.shiftKey) void this.copyPostUrl(item);
+          else openInForeground(item.tweet.url);
+        }
+        return;
+      }
+      if (inViewer) { e.stopPropagation(); return; }
+      if (e.key === 'Enter' && !inMenu) {
+        const item = this.selectedGridItem();
+        if (item) { consume(); if (!e.repeat) this.openLightbox(item); }
+      } else if (e.key === 'Escape' && [this.sourceMenu, this.sortMenu, this.multiMenu, this.repliesMenu, this.volumeMenu].some((menu) => menu && !menu.hidden)) {
+        consume();
         const button = !this.sourceMenu.hidden ? this.sourceBtn : !this.multiMenu.hidden ? this.multiBtn
           : !this.repliesMenu.hidden ? this.repliesBtn : !this.volumeMenu.hidden ? this.soundBtn : this.sortBtn;
         this.toggleSourceMenu(false); this.toggleMenu(false); this.toggleMultiMenu(false); this.toggleRepliesMenu(false); this.toggleVolumeMenu(false); button.focus();
       }
-      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.close(); }
-      else if (e.key === '-' || e.key === '[') { e.preventDefault(); this.setColumns(settings.columns - 1); }
-      else if (e.key === '=' || e.key === '+' || e.key === ']') { e.preventDefault(); this.setColumns(settings.columns + 1); }
+      else if (e.key === 'Escape') { consume(); this.close(); }
+      else if (e.key === '-' || e.key === '[') { consume(); this.setColumns(settings.columns - 1); }
+      else if (e.key === '=' || e.key === '+' || e.key === ']') { consume(); this.setColumns(settings.columns + 1); }
+    }
+
+    selectedGridItem() {
+      const item = this.selectedItem;
+      if (!item?.el || item.el.hidden) return null;
+      this.indexNavigation();
+      return this.visibleIndex.has(item) ? item : null;
+    }
+
+    indexNavigation() {
+      const list = this.visibleItems();
+      if (this.navigationOrder === list) return;
+      this.navigationOrder = list;
+      this.gridOrder = [];
+      this.gridIndex = new Map();
+      this.visibleIndex = new Map();
+      list.forEach((item, index) => {
+        this.visibleIndex.set(item, index);
+        if (!item.el || item.el.hidden) return;
+        this.gridIndex.set(item, this.gridOrder.length);
+        this.gridOrder.push(item);
+      });
+    }
+
+    measureNavigationViewport() {
+      if (!this.root || !this.header || !this.grid) return;
+      // Read after layout/resize, never once per item while navigating.
+      this.navigationViewport = {
+        height: this.root.clientHeight, header: this.header.offsetHeight,
+        gridTop: this.grid.offsetTop,
+        bottom: parseFloat(getComputedStyle(this.root).scrollPaddingBottom) || 80,
+      };
+    }
+
+    navigationScrollTop(item) {
+      const view = this.navigationViewport, rect = item.layoutRect;
+      if (!view || !rect || !this.root) return undefined;
+      const scroll = this.root.scrollTop;
+      const top = view.gridTop + rect.y, bottom = top + rect.height;
+      const visibleTop = scroll + view.header + 8, visibleBottom = scroll + view.height - view.bottom;
+      // A card taller than the available viewport already covers it; preserve nearest-edge behaviour.
+      if (top < visibleTop && bottom > visibleBottom) return null;
+      const target = top < visibleTop ? top - view.header - 8
+        : bottom > visibleBottom ? bottom - view.height + view.bottom : scroll;
+      return target === scroll ? null : Math.max(0, target);
+    }
+
+    selectGridItem(item, { focus = false, scroll = false, activate = false } = {}) {
+      if (!item?.el || item.el.hidden) return;
+      const scrollTop = scroll ? this.navigationScrollTop(item) : undefined;
+      const play = activate && this.isOpen && this.lightboxIndex < 0;
+      if (play) {
+        // Set ownership before focus/scroll can synthesize hover events elsewhere.
+        this.previewFromNavigation = true;
+        if (this.preview?.item !== item) this.stopPreview();
+      }
+      if (this.selectedItem !== item) {
+        this.selectedItem?.el?.classList.remove('xg-key-selected');
+        this.postOutlines?.get(this.selectedItem?.tweet?.id)?.svg.classList.remove('xg-post-outline-active');
+        this.selectedItem = item;
+        item.el.classList.add('xg-key-selected');
+        this.postOutlines?.get(item.tweet?.id)?.svg.classList.add('xg-post-outline-active');
+        this.scheduleReadingSave();
+        this.renderReadingProgress(item.page);
+      }
+      if (focus) item.el.querySelector('.xg-media')?.focus({ preventScroll: true });
+      if (scroll) {
+        if (scrollTop !== undefined) {
+          if (scrollTop !== null) this.root.scrollTo({ top: scrollTop, behavior: 'instant' });
+        } else {
+          // Before the first layout/ResizeObserver delivery, keep native scrolling available.
+          const headerHeight = this.header?.offsetHeight || 53;
+          item.el.style.scrollMarginTop = `${headerHeight + 8}px`;
+          item.el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+        }
+      }
+      if (play && item.media.videoUrl) this.startPreview(item, item.el.querySelector('.xg-media'));
+    }
+
+    pointGridItem(item) {
+      this.previewFromNavigation = false;
+      this.selectGridItem(item);
+      if (this.preview?.item !== item) this.stopPreview();
+      if (item.media.videoUrl) this.startPreview(item, item.el.querySelector('.xg-media'));
+    }
+
+    moveGridSelection(delta, endpoint = null) {
+      this.releaseResumePause();
+      this.indexNavigation();
+      const list = this.gridOrder;
+      if (!list.length) return;
+      const current = this.gridIndex.get(this.selectedGridItem()) ?? -1;
+      const index = endpoint === 'first' ? 0 : endpoint === 'last' ? list.length - 1
+        : current < 0 ? (delta > 0 ? 0 : list.length - 1) : clamp(current + delta, 0, list.length - 1);
+      this.selectGridItem(list[index], { focus: true, scroll: true, activate: true });
+      if (index >= list.length - 3) this.maybeLoad();
+    }
+
+    syncGridToViewer(item) {
+      if (!item?.el) return;
+      // A collapsed post has only one visible card; reveal the viewed attachment first.
+      if (item.el.hidden && item.stack?.includes(item)) {
+        this.revealStackItem(item);
+      }
+      this.selectGridItem(item, { scroll: true });
+    }
+
+    revealStackItem(item) {
+      if (!item?.el || this.isHidden(item)) return false;
+      if (!item.el.hidden) return true;
+      this.indexNavigation();
+      const previous = item.stack?.find((other) => this.gridIndex.has(other));
+      this.cardSelections.set(item.tweet.id, item.id);
+      if (!previous?.layoutFrame) {
+        this.layout();
+        return !item.el.hidden;
+      }
+      if (this.preview?.item === previous) this.stopPreview();
+      previous.el.hidden = true;
+      item.el.hidden = false;
+      item.frameRatio = previous.frameRatio;
+      this.placeCard(item, ...previous.layoutFrame);
+      const slot = this.gridIndex.get(previous);
+      this.gridOrder[slot] = item;
+      this.gridIndex.delete(previous);
+      this.gridIndex.set(item, slot);
+      // The slot and post-outline geometry are unchanged; viewer order includes every attachment already.
+      return true;
+    }
+
+    /* ── per-artist reading checkpoints ────────────────────────────────── */
+
+    readingAnchor() {
+      if (!this.progressEnabled || !this.items.length) return null;
+      if (this.lightboxIndex >= 0) return this.visibleItems()[this.lightboxIndex] || null;
+      this.indexNavigation();
+      const list = this.gridOrder;
+      if (!list.length) return null;
+      const view = this.navigationViewport;
+      const line = (this.root?.scrollTop || 0) + (view?.header || 53) + 8 - (view?.gridTop || 0);
+      const selected = this.selectedGridItem();
+      if (selected?.layoutRect && selected.layoutRect.y + selected.layoutRect.height > line
+        && selected.layoutRect.y < line + (view?.height || 800) - (view?.header || 53) - (view?.bottom || 80)) return selected;
+      // Layout emits cards in nondecreasing top order, including masonry and month groups.
+      let lo = 0, hi = list.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if ((list[mid].layoutRect?.y || 0) <= line) lo = mid + 1; else hi = mid;
+      }
+      let index = Math.max(0, lo - 1);
+      const rect = list[index].layoutRect;
+      if (rect && rect.y + rect.height <= line && lo < list.length) index = lo;
+      // At a row boundary/gutter, choose the first card of that row, not a card already above view.
+      const y = list[index].layoutRect?.y || 0;
+      lo = 0; hi = index;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if ((list[mid].layoutRect?.y || 0) < y) lo = mid + 1; else hi = mid;
+      }
+      return list[lo];
+    }
+
+    scheduleReadingSave({ touch = true } = {}) {
+      if (this.isHome || !this.progressEnabled || !this.progressReady || this.restoringProgress || !this.isOpen) return;
+      if (touch) this.progressTouchedAt = Date.now();
+      if (this.progressTimer) clearTimeout(this.progressTimer);
+      this.progressTimer = setTimeout(() => this.saveReadingProgress(), 600);
+    }
+
+    saveReadingProgress() {
+      if (this.progressTimer) clearTimeout(this.progressTimer);
+      this.progressTimer = null;
+      if (this.isHome || !this.progressEnabled || !this.progressReady || this.restoringProgress || !this.user?.id
+        || !this.viewerSession.viewer || this.viewerSession !== ViewerSession.current()) return;
+      const item = this.readingAnchor(), page = item?.page;
+      if (!page?.tweets.length) return;
+      const view = this.navigationViewport;
+      const offset = item.layoutRect ? item.layoutRect.y + (view?.gridTop || 0)
+        - (this.root?.scrollTop || 0) - (view?.header || 53) - 8 : 0;
+      const position = { itemId: item.id, tweetId: item.tweet.id, mediaKey: item.media.key,
+        offset: Math.round(offset), viewer: this.lightboxIndex >= 0 };
+      const filters = { showVideos: settings.showVideos, hideDuplicates: settings.hideDuplicates,
+        replies: settings.replies, multiMedia: settings.multiMedia, groupByMonth: settings.groupByMonth };
+      const signature = JSON.stringify([page.number, page.inputCursor, page.source, page.sort, position, filters]);
+      if (signature === this.progressSignature) return;
+      const record = { version: 2, userId: String(this.user.id), screenName: this.screenName,
+        updatedAt: this.progressTouchedAt || Date.now(), page, position, filters };
+      if (ReadingProgress.save(this.user.id, record, this.viewerSession)) {
+        this.progressSignature = signature;
+        this.progressErrorShown = false;
+      } else if (!this.progressErrorShown) {
+        this.progressErrorShown = true;
+        showLikeNotice(T.progressFailed);
+      }
+      this.renderReadingProgress(page);
+    }
+
+    restoreReadingProgress() {
+      if (this.isHome || !this.checkViewer()) return false;
+      const saved = ReadingProgress.load(this.user.id, this.isArtistFeed ? 'feed' : '', this.viewerSession);
+      if (!saved) { this.renderReadingProgress(); return false; }
+      this.restoringProgress = true;
+      try {
+        settings.sort = saved.page.sort;
+        settings.source = saved.page.sourceChoice;
+        const filters = saved.filters || {};
+        for (const key of ['showVideos', 'hideDuplicates', 'groupByMonth']) {
+          if (typeof filters[key] === 'boolean') settings[key] = filters[key];
+        }
+        if (['all', 'threads', 'none'].includes(filters.replies)) settings.replies = filters.replies;
+        if (['all', 'vertical', 'collapse'].includes(filters.multiMedia)) settings.multiMedia = filters.multiMedia;
+        saveSettings();
+        this.renderSourceButton(); this.renderSortButton(); this.renderVideoButton();
+        this.renderMultiButton(); this.renderGroupButton(); this.renderRepliesButton();
+        this.source = saved.page.source;
+        this.cursor = saved.page.nextCursor;
+        this.lastPage = saved.page;
+        this.ended = !this.cursor || (!this.isArtistFeed && this.cursor === saved.page.inputCursor);
+        this.resumePaused = !this.ended;
+        this.paused = this.resumePaused;
+        this.addTweets(saved.page.tweets, saved.page);
+        const position = saved.position || {};
+        let item = this.items.find((it) => it.id === position.itemId)
+          || this.items.find((it) => it.tweet.id === position.tweetId && it.media.key === position.mediaKey);
+        if (!item || this.isHidden(item)) item = this.visibleItems()[0];
+        if (item) {
+          this.revealStackItem(item);
+          this.selectGridItem(item);
+          const view = this.navigationViewport;
+          const offset = Number.isFinite(position.offset) ? position.offset : 0;
+          if (view && item.layoutRect) this.root.scrollTo({
+            top: Math.max(0, item.layoutRect.y + view.gridTop - view.header - 8 - offset), behavior: 'instant',
+          });
+          else this.selectGridItem(item, { scroll: true });
+          if (position.viewer === true) this.openLightbox(item);
+        }
+        this.progressTouchedAt = saved.updatedAt || Date.now();
+        this.progressReady = true;
+        this.setStatus(this.ended ? 'end' : 'more');
+        this.renderReadingProgress(saved.page);
+        showLikeNotice(T.resumed, { success: true });
+        return true;
+      } finally { this.restoringProgress = false; }
+    }
+
+    releaseResumePause() {
+      if (!this.resumePaused || this.restoringProgress) return;
+      this.resumePaused = false;
+      this.paused = false;
+      this.setStatus(this.ended ? 'end' : 'idle');
+      if (this.sentinelVisible) this.maybeLoad();
+    }
+
+    renderReadingProgress(page = null) {
+      if (!this.progressLabel || !this.resetProgressBtn) return;
+      this.resetProgressBtn.hidden = Boolean(this.isHome);
+      if (this.isHome) { this.progressLabel.hidden = true; return; }
+      page ||= this.readingAnchor()?.page;
+      const text = page ? `${T.page} ${page.number}` : '';
+      if (this.progressLabel.textContent !== text) this.progressLabel.textContent = text;
+      this.progressLabel.hidden = !page;
+      this.resetProgressBtn.disabled = !this.user || !this.viewerSession.viewer;
+    }
+
+    startFromBeginning() {
+      if (this.isHome || !this.user?.id || !this.checkViewer()) return;
+      if (!ReadingProgress.clear(this.user.id, this.isArtistFeed ? 'feed' : '', this.viewerSession)) { showLikeNotice(T.progressFailed); return; }
+      this.restartTimeline({ discardProgress: true });
+    }
+
+    openShortcutHelp() {
+      if (this.shortcutHelp || !this.root) return;
+      this.shortcutReturnFocus = document.activeElement;
+      const panel = el('div', 'xg-about xg-shortcuts');
+      panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-label', T.shortcuts);
+      const rows = [['L', T.shortcutLike], ['← / → · K / J', T.shortcutNavigate], ['Enter', T.shortcutOpen],
+        ['Home / End', T.shortcutEnds], ['I', T.togglePostDrawer], ['T', T.textToggle], ['D', T.download], ['O', T.open], ['C', T.openComments], ['+ / −', T.shortcutZoom], ['0', T.shortcutFit],
+        ['Shift+C', T.copyPostUrl], ['Ctrl/Cmd+C', T.copyFull], ['Esc', T.shortcutClose], ['?', T.shortcuts]];
+      panel.innerHTML = `<div class="xg-about-card">
+        <button class="xg-round xg-about-close" aria-label="${T.close}">${ICONS.close}</button>
+        <h2 class="xg-about-title">${T.shortcuts}</h2><p>${T.shortcutTarget}</p>
+        <dl>${rows.map(([key, label]) => `<dt>${key}</dt><dd>${label}</dd>`).join('')}</dl>
+        <div class="xg-help-diagnostics"><p>${T.diagnosticsHint}</p></div></div>`;
+      panel.querySelector('.xg-help-diagnostics').append(feedDiagnosticButton());
+      panel.querySelector('button').addEventListener('click', () => this.closeShortcutHelp());
+      panel.addEventListener('click', (e) => { if (e.target === panel) this.closeShortcutHelp(); });
+      this.shortcutHelp = panel;
+      this.root.append(panel);
+      panel.querySelector('button').focus({ preventScroll: true });
+    }
+
+    closeShortcutHelp() {
+      if (!this.shortcutHelp) return;
+      this.shortcutHelp.remove(); this.shortcutHelp = null;
+      if (this.isOpen && this.shortcutReturnFocus?.isConnected) this.shortcutReturnFocus.focus({ preventScroll: true });
+      this.shortcutReturnFocus = null;
+    }
+
+    openLinkSettings() {
+      if (this.linkSettings || !this.root) return;
+      this.linkSettingsReturnFocus = document.activeElement;
+      const panel = el('div', 'xg-about xg-link-settings');
+      panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true');
+      panel.setAttribute('aria-label', T.copiedLinkSettings);
+      panel.innerHTML = `<form class="xg-about-card">
+        <button type="button" class="xg-round xg-about-close" aria-label="${T.close}">${ICONS.close}</button>
+        <h2 class="xg-about-title">${T.copiedLinkSettings}</h2>
+        <label>${T.copiedLinkDomain}<input class="xg-link-domain" type="text" dir="ltr" placeholder="x.com" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="xg-link-hint"></label>
+        <p class="xg-link-hint" id="xg-link-hint">${T.copiedLinkHint}</p>
+        <output class="xg-link-preview" dir="ltr"></output>
+        <div class="xg-about-links"><button type="button" class="xg-pill xg-link-reset">${T.useXDomain}</button>
+          <button type="submit" class="xg-pill">${T.save}</button></div>
+      </form>`;
+      const input = panel.querySelector('input'), preview = panel.querySelector('output');
+      const refresh = () => {
+        const host = normalizePostLinkDomain(input.value);
+        input.setCustomValidity(host ? '' : T.invalidLinkDomain);
+        input.setAttribute('aria-invalid', String(!host));
+        preview.textContent = host ? `https://${host}/artist/status/1234567890` : '';
+      };
+      input.value = settings.copyPostDomain;
+      input.addEventListener('input', refresh);
+      panel.querySelector('.xg-link-reset').addEventListener('click', () => { input.value = 'x.com'; refresh(); input.focus(); });
+      panel.querySelector('form').addEventListener('submit', e => {
+        e.preventDefault();
+        refresh(); if (!input.reportValidity()) return;
+        const previous = settings.copyPostDomain;
+        settings.copyPostDomain = normalizePostLinkDomain(input.value);
+        if (saveSettings() === false) {
+          settings.copyPostDomain = previous; showLikeNotice(T.settingsSaveFailed); return;
+        }
+        this.closeLinkSettings(); showLikeNotice(T.settingsSaved, { success: true });
+      });
+      panel.querySelector('.xg-about-close').addEventListener('click', () => this.closeLinkSettings());
+      panel.addEventListener('click', e => { if (e.target === panel) this.closeLinkSettings(); });
+      this.linkSettings = panel; this.root.append(panel); refresh(); input.focus({ preventScroll: true }); input.select();
+    }
+
+    closeLinkSettings() {
+      if (!this.linkSettings) return;
+      this.linkSettings.remove(); this.linkSettings = null;
+      if (this.isOpen && this.linkSettingsReturnFocus?.isConnected) this.linkSettingsReturnFocus.focus({ preventScroll: true });
+      this.linkSettingsReturnFocus = null;
     }
 
     /* ── DOM ───────────────────────────────────────────────────────────── */
@@ -1100,6 +3577,7 @@ html.xg-lock { overflow: hidden !important; }
       for (const [k, v] of Object.entries(vars)) root.style.setProperty(`--xg-${k}`, v);
 
       const header = el('header', 'xg-header');
+      this.header = header;
       const back = el('button', 'xg-round', ICONS.back);
       back.title = T.back; back.setAttribute('aria-label', T.back);
       back.addEventListener('click', () => this.close());
@@ -1108,6 +3586,21 @@ html.xg-lock { overflow: hidden !important; }
       this.renderHeading();
 
       const tools = el('div', 'xg-tools');
+      this.feedBtns = {};
+      if (this.isHome) {
+        const feeds = el('div', 'xg-seg');
+        feeds.setAttribute('role', 'group'); feeds.setAttribute('aria-label', T.home);
+        for (const [key, label] of [['for-you', T.forYou], ['following', T.following]]) {
+          const button = el('button', 'xg-pill');
+          button.textContent = label;
+          button.addEventListener('click', () => this.setHomeFeed(key));
+          this.feedBtns[key] = button; feeds.append(button);
+        }
+        this.renderFeedButtons();
+        const refresh = el('button', 'xg-pill'); refresh.textContent = T.refresh;
+        refresh.addEventListener('click', () => this.restartTimeline({ discardProgress: true }));
+        tools.append(feeds, refresh);
+      }
 
       const sourceWrap = el('div', 'xg-menu-wrap');
       this.sourceBtn = el('button', 'xg-pill');
@@ -1119,7 +3612,7 @@ html.xg-lock { overflow: hidden !important; }
       this.sourceMenu.hidden = true;
       this.sourceMenu.addEventListener('click', (e) => e.stopPropagation());
       this.sourceMenu.append(el('div', 'xg-menu-title', T.source));
-      for (const [value, label, icon] of [['auto', T.sourceAuto, ICONS.copies], ['media', T.sourceMedia, ICONS.grid], ['originals', T.sourcePosts, ICONS.rows]]) {
+      for (const [value, label, icon] of [['auto', T.sourceAuto, ICONS.copies], ['media', T.sourceMedia, ICONS.grid], ['originals', T.sourcePosts, ICONS.rows], ['feed', T.sourceFeed, ICONS.repost]]) {
         const item = el('button', 'xg-menu-item', `${icon}<span>${label}</span><span class="xg-check">${ICONS.check}</span>`);
         item.setAttribute('role', 'menuitemradio');
         item.dataset.source = value;
@@ -1251,22 +3744,55 @@ html.xg-lock { overflow: hidden !important; }
       this.groupBtn.title = T.groupByMonth;
       this.groupBtn.addEventListener('click', () => { settings.groupByMonth = !settings.groupByMonth; saveSettings(); this.renderGroupButton(); this.layout(); });
       this.renderGroupButton();
+      this.groupBtn.disabled = this.isArtistFeed;
 
       // Duplicates toggle
       this.dupBtn = el('button', 'xg-pill', `${ICONS.copies}<span class="xg-label">${T.hideDups}</span><span class="xg-badge">0</span>`);
       this.dupBtn.addEventListener('click', () => { settings.hideDuplicates = !settings.hideDuplicates; saveSettings(); this.renderDupButton(); this.renderHeading(); this.layout(); });
       this.renderDupButton();
 
-      tools.append(sourceWrap, sortWrap, cols, seg, multiWrap, repliesWrap, this.videoBtn, soundWrap, this.groupBtn, this.dupBtn);
+      const shortcutButton = el('button', 'xg-round', '?');
+      shortcutButton.title = `${T.shortcuts} (?)`;
+      shortcutButton.setAttribute('aria-label', T.shortcuts);
+      shortcutButton.setAttribute('aria-haspopup', 'dialog');
+      shortcutButton.addEventListener('click', () => this.openShortcutHelp());
+      const linkSettingsButton = el('button', 'xg-round', ICONS.link);
+      linkSettingsButton.title = T.copiedLinkSettings;
+      linkSettingsButton.setAttribute('aria-label', T.copiedLinkSettings);
+      linkSettingsButton.setAttribute('aria-haspopup', 'dialog');
+      linkSettingsButton.addEventListener('click', () => this.openLinkSettings());
+      if (!this.isHome) tools.append(sourceWrap, sortWrap);
+      tools.append(cols, seg, multiWrap, repliesWrap, this.videoBtn, soundWrap);
+      if (!this.isHome) tools.append(this.groupBtn);
+      this.textBtn = el('button', 'xg-pill');
+      this.textBtn.textContent = T.text; this.textBtn.title = T.textToggle;
+      this.textBtn.setAttribute('aria-label', T.textToggle); this.textBtn.setAttribute('aria-keyshortcuts', 'T');
+      this.textBtn.addEventListener('click', () => this.toggleCardText());
+      this.renderTextButton();
+      tools.append(this.dupBtn, this.textBtn, linkSettingsButton, shortcutButton);
+      this.progressLabel = el('span', 'xg-badge');
+      this.progressLabel.title = T.progressHint;
+      this.progressLabel.hidden = true;
+      this.resetProgressBtn = el('button', 'xg-pill', escapeHtml(T.startOver));
+      this.resetProgressBtn.title = T.startOverHint;
+      this.resetProgressBtn.disabled = true;
+      this.resetProgressBtn.hidden = Boolean(this.isHome);
+      this.resetProgressBtn.addEventListener('click', () => this.startFromBeginning());
+      tools.append(this.progressLabel, this.resetProgressBtn);
       header.append(back, this.heading, tools);
 
       this.grid = el('div', 'xg-grid');
       this.status = el('div', 'xg-status');
 
       root.append(header, this.grid, this.status);
+      root.addEventListener('click', openComments);
       root.addEventListener('click', () => { this.toggleMenu(false); this.toggleSourceMenu(false); this.toggleMultiMenu(false); this.toggleRepliesMenu(false); this.toggleVolumeMenu(false); });
       document.body.append(root);
       this.root = root;
+      root.addEventListener('scroll', () => this.scheduleReadingSave(), { passive: true });
+      for (const event of ['wheel', 'touchmove']) root.addEventListener(event, (e) => {
+        if (!this.lb?.contains(e.target)) this.releaseResumePause();
+      }, { passive: true });
 
       this.apiPanel = el('details', 'xg-api');
       this.apiPanel.append(el('summary', 'xg-pill'), el('div', 'xg-api-body'));
@@ -1293,6 +3819,9 @@ html.xg-lock { overflow: hidden !important; }
       // Companion scripts exclude cards from the layout by setting data-xg-hide on them.
       this.hideObserver = new MutationObserver(() => this.onExternalHide());
       this.hideObserver.observe(this.grid, { attributes: true, subtree: true, attributeFilter: ['data-xg-hide'] });
+      this.navigationObserver = new ResizeObserver(() => this.measureNavigationViewport());
+      this.navigationObserver.observe(root);
+      this.navigationObserver.observe(header);
     }
 
     /* ── About dialog ──────────────────────────────────────────────────── */
@@ -1363,7 +3892,7 @@ html.xg-lock { overflow: hidden !important; }
         [T.apiLimit, data.limit],
         [T.apiRemaining, data.remaining],
         [T.apiReset, time(data.resetAt), data.reset],
-        ['Retry-After', data.retryAfter],
+        [T.apiRetryAfter, data.retryAfter],
         ...(data.retryAt ? [[T.apiRetry, time(data.retryAt)]] : []),
       ]) {
         const term = el('dt'); term.textContent = label;
@@ -1378,6 +3907,10 @@ html.xg-lock { overflow: hidden !important; }
       if (!this.heading) return;
       const u = this.user;
       const shown = this.items.filter((it) => !this.isHidden(it)).length;
+      if (this.isHome) {
+        this.heading.innerHTML = `<div class="xg-heading-text"><div class="xg-name">${T.home} · ${this.homeFeed === 'following' ? T.following : T.forYou}</div><div class="xg-sub" title="${escapeHtml(T.homeHint)}">${shown} ${T.items} · ${this.postIds.size} ${T.posts}</div></div>`;
+        return;
+      }
       const sub = u ? `@${escapeHtml(u.screenName)} · ${shown} ${T.photos} · ${this.postIds.size} ${T.posts}` : `@${escapeHtml(this.screenName)}`;
       this.heading.innerHTML = `${u?.avatar ? `<img class="xg-avatar" src="${escapeHtml(u.avatar)}" alt="">` : '<span class="xg-avatar"></span>'}
         <div class="xg-heading-text"><div class="xg-name">${escapeHtml(u?.name || this.screenName)}</div><div class="xg-sub" title="${escapeHtml(T.noReposts)}">${sub}</div></div>`;
@@ -1392,9 +3925,10 @@ html.xg-lock { overflow: hidden !important; }
     }
 
     setMultiMedia(mode) {
-      if (!['all', 'vertical', 'collapse'].includes(mode) || settings.multiMedia === mode) return;
+      if (!['all', 'vertical', 'collapse'].includes(mode) || (settings.multiMedia === mode && !this.collapseOverrides?.size)) return;
       const current = this.visibleItems()[this.lightboxIndex];
       settings.multiMedia = mode;
+      this.collapseOverrides?.clear();
       saveSettings();
       this.stopPreview();
       this.renderMultiButton();
@@ -1433,7 +3967,8 @@ html.xg-lock { overflow: hidden !important; }
 
     renderSourceButton() {
       const [label, icon] = settings.source === 'media' ? [T.sourceMedia, ICONS.grid]
-        : settings.source === 'originals' ? [T.sourcePosts, ICONS.rows] : [T.sourceAuto, ICONS.copies];
+        : settings.source === 'originals' ? [T.sourcePosts, ICONS.rows]
+        : settings.source === 'feed' ? [T.sourceFeed, ICONS.repost] : [T.sourceAuto, ICONS.copies];
       this.sourceBtn.innerHTML = `${icon}<span>${label}</span>${ICONS.chevron}`;
       this.sourceBtn.title = `${T.source}: ${label}`;
       this.sourceBtn.setAttribute('aria-label', this.sourceBtn.title);
@@ -1441,8 +3976,8 @@ html.xg-lock { overflow: hidden !important; }
     }
 
     renderSortButton() {
-      this.sortBtn.disabled = settings.source === 'media';
-      this.sortBtn.title = settings.source === 'media' ? T.mediaRecentOnly : T.sortBy;
+      this.sortBtn.disabled = ['media', 'feed'].includes(settings.source);
+      this.sortBtn.title = settings.source === 'feed' ? T.feedOrder : settings.source === 'media' ? T.mediaRecentOnly : T.sortBy;
       const popular = settings.sort !== 'recent';
       this.sortBtn.innerHTML = `${popular ? ICONS.heart : ICONS.clock}<span>${popular ? T.popular : T.recent}</span>${ICONS.chevron}`;
       for (const item of this.sortMenu.querySelectorAll('.xg-menu-item')) item.setAttribute('aria-checked', String(item.dataset.sort === (popular ? 'popular' : 'recent')));
@@ -1576,11 +4111,19 @@ html.xg-lock { overflow: hidden !important; }
       if (state === 'loading') {
         s.append(el('div', 'xg-spinner'), el('span', null, T.loading));
       } else if (state === 'end') {
-        s.textContent = this.items.length ? T.end : T.empty;
-      } else if (state === 'more') {
+        s.textContent = this.items.length ? T.end : this.isFeed ? T.emptyFeed : T.empty;
+      } else if (state === 'more' || state === 'feed-paused') {
         const btn = el('button', 'xg-pill', T.loadMore);
-        btn.addEventListener('click', () => { this.paused = false; this.emptyPages = 0; this.loadMore(); });
+        btn.addEventListener('click', () => this.continueLoading());
+        if (state === 'feed-paused') s.append(el('span', null, this.feedPauseReason === 'cursor' ? T.feedRepeating : T.feedSparse));
         s.append(btn);
+        if (state === 'feed-paused') {
+          if (this.isHome) {
+            const refresh = el('button', 'xg-pill', T.refresh);
+            refresh.addEventListener('click', () => this.restartTimeline({ discardProgress: true }));
+            s.append(refresh);
+          }
+        }
       } else if (state === 'error') {
         const btn = el('button', 'xg-pill', T.retry);
         btn.addEventListener('click', () => { this.ended = false; if (!this.user) this.reopen(); else this.loadMore(); });
@@ -1602,21 +4145,26 @@ html.xg-lock { overflow: hidden !important; }
 
     // Retry the initial user lookup after an error.
     async reopen() {
+      if (!this.checkViewer()) return;
+      if (this.isHome) { this.loadMore(); return; }
       const session = this.session;
       this.setStatus('loading');
       try {
         const user = await fetchUser(this.screenName);
-        if (session !== this.session) return;
+        if (session !== this.session || !this.checkViewer()) return;
         this.user = user;
+        this.progressEnabled = Boolean(this.viewerSession.viewer);
+        this.progressTouchedAt = Date.now();
         this.renderHeading();
-        this.loadMore();
-      } catch (e) { if (session === this.session) this.showError(e); }
+        if (!this.restoreReadingProgress()) this.loadMore();
+      } catch (e) { if (session === this.session && this.checkViewer()) this.showError(e); }
     }
 
     showError(e) {
+      if (this.isFeed && typeof FeedDiagnostics !== 'undefined') FeedDiagnostics.record('gallery-error', { feed: this.isArtistFeed ? 'artist' : this.homeFeed, ...FeedDiagnostics.error(e), loadedItems: this.items.length });
       console.warn('[X Gallery]', e);
       if (e instanceof ApiError && e.status === 429) this.setStatus('rate-limited', e.retryAt);
-      else this.setStatus('error', e?.message || T.error);
+      else this.setStatus('error', userErrorMessage(e));
     }
 
     /* ── settings ──────────────────────────────────────────────────────── */
@@ -1630,8 +4178,10 @@ html.xg-lock { overflow: hidden !important; }
     }
 
     setSort(sort) {
-      if (settings.source === 'media' && sort !== 'recent') return;
+      if (this.isHome) return;
+      if (['media', 'feed'].includes(settings.source) && sort !== 'recent') return;
       if (settings.sort === sort) return;
+      this.saveReadingProgress();
       settings.sort = sort;
       saveSettings();
       this.renderSortButton();
@@ -1639,9 +4189,12 @@ html.xg-lock { overflow: hidden !important; }
     }
 
     setSource(source) {
-      if (!['auto', 'media', 'originals'].includes(source) || settings.source === source) return;
+      if (this.isHome) return;
+      if (!['auto', 'media', 'originals', 'feed'].includes(source) || settings.source === source) return;
+      this.saveReadingProgress();
       settings.source = source;
-      if (source === 'media') settings.sort = 'recent';
+      if (['media', 'feed'].includes(source)) settings.sort = 'recent';
+      if (this.groupBtn) this.groupBtn.disabled = this.isArtistFeed;
       saveSettings();
       this.renderSourceButton();
       this.toggleSourceMenu(false);
@@ -1650,77 +4203,157 @@ html.xg-lock { overflow: hidden !important; }
       this.restartTimeline();
     }
 
-    restartTimeline() {
+    renderFeedButtons() {
+      for (const [key, button] of Object.entries(this.feedBtns || {})) {
+        button.classList.toggle('xg-active', key === this.homeFeed);
+        button.setAttribute('aria-pressed', String(key === this.homeFeed));
+      }
+    }
+
+    setHomeFeed(feed) {
+      if (!this.isHome || !['for-you', 'following'].includes(feed) || feed === this.homeFeed) return;
+      this.homeFeed = feed;
+      this.renderFeedButtons();
+      this.restartTimeline({ discardProgress: true });
+    }
+
+    restartTimeline({ discardProgress = false } = {}) {
+      if (!discardProgress) this.saveReadingProgress();
+      this.restoringProgress = true;
       this.closeLightbox();
       this.session++;
       this.grid.innerHTML = '';
       this.grid.style.height = '0px';
       this.resetState();
+      this.progressEnabled = Boolean(!this.isHome && this.isOpen && this.user?.id);
+      this.progressTouchedAt = Date.now();
       this.root.scrollTop = 0;
       this.renderHeading();
       this.renderDupButton();
+      this.renderReadingProgress();
       this.loadMore();
     }
 
     /* ── data loading ──────────────────────────────────────────────────── */
 
     maybeLoad() {
-      if (!this.isOpen || !this.user || this.loading || this.ended || this.paused || this.retryTimer) return;
+      if (!this.isOpen || (!this.isHome && !this.user) || this.loading || this.ended || this.paused || this.retryTimer) return;
       if (this.status.dataset.state === 'error') return;
       this.loadMore();
     }
 
+    continueLoading() {
+      this.paused = false;
+      this.emptyPages = 0;
+      this.feedPageYield = [];
+      this.feedCursors?.clear();
+      this.feedPauseReason = null;
+      this.loadMore();
+    }
+
+    recordFeedProgress(tweets, seenTweetIds, inputCursor, cursor, visibleAdded) {
+      const recent = new Set(this.feedSeenTweetIds);
+      for (const id of seenTweetIds || tweets.flatMap(tweet => [tweet.repostId, tweet.id])) {
+        if (typeof id !== 'string' || !id) continue;
+        recent.delete(id); recent.add(id);
+      }
+      this.feedSeenTweetIds = [...recent].slice(-100);
+      if (inputCursor) this.feedCursors.add(inputCursor);
+      if (this.feedCursors.size > 100) this.feedCursors.delete(this.feedCursors.values().next().value);
+      const repeatedCursor = Boolean(cursor && this.feedCursors.has(cursor));
+      this.feedPageYield.push(visibleAdded);
+      if (this.feedPageYield.length > MAX_EMPTY_PAGES) this.feedPageYield.shift();
+      const sparse = this.feedPageYield.length === MAX_EMPTY_PAGES
+        && this.feedPageYield.reduce((sum, count) => sum + count, 0) < Math.max(1, Math.min(3, settings.columns || 4));
+      this.feedPauseReason = repeatedCursor ? 'cursor' : sparse ? 'sparse' : null;
+      return repeatedCursor;
+    }
+
     async loadMore() {
-      if (!this.isOpen || !this.user || this.loading || this.ended) return;
+      if (!this.isOpen || (!this.isHome && !this.user) || this.loading || this.ended || !this.checkViewer()) return;
       this.loading = true;
       this.paused = false;
+      this.resumePaused = false;
       if (this.retryTimer) clearInterval(this.retryTimer);
       this.retryTimer = null;
       const session = this.session;
       this.setStatus('loading');
       try {
-        const source = this.source || (settings.source === 'auto'
+        const source = this.isHome ? this.homeFeed : this.source || (settings.source === 'auto'
           ? (settings.sort === 'recent' ? 'media' : 'originals') : settings.source);
-        const { tweets, cursor } = await fetchTimelinePage(settings.sort, source, this.user.id, this.cursor);
-        if (session !== this.session) return;
-        if (settings.source === 'auto' && source === 'media' && !this.cursor && !tweets.length) {
+        const inputCursor = this.cursor, sort = settings.sort, sourceChoice = settings.source;
+        if (this.isFeed) {
+          this.homeRequest = new AbortController();
+          FeedDiagnostics.record('gallery-load-start', { feed: this.isArtistFeed ? 'artist' : this.homeFeed, hasCursor: Boolean(inputCursor),
+            filters: { replies: settings.replies, videos: settings.showVideos, duplicates: settings.hideDuplicates }, columns: settings.columns });
+        }
+        const { tweets, cursor, seenTweetIds } = this.isFeed
+          ? await HomeFeed.page(this.isArtistFeed ? 'artist' : this.homeFeed, inputCursor, this.homeRequest.signal, this.user?.id, this.feedSeenTweetIds)
+          : await fetchTimelinePage(sort, source, this.user.id, inputCursor);
+        if (session !== this.session || !this.checkViewer()) return;
+        if (!this.isHome && settings.source === 'auto' && source === 'media' && !this.cursor && !tweets.length) {
           // Empty media timeline on the very first page (age-restricted account): use the chronological originals instead.
           this.source = 'originals';
           this.loading = false;
           return this.loadMore();
         }
         this.source = source;
-        const added = this.addTweets(tweets);
-        if (!cursor || cursor === this.cursor) this.ended = true;
+        const page = this.isHome ? null : { number: (this.lastPage?.number || 0) + 1, inputCursor: inputCursor || null,
+          nextCursor: cursor || null, sort, source, sourceChoice,
+          tweets: this.isArtistFeed ? tweets : tweets.filter((tweet) => !tweet.isRetweet && (!tweet.userId || tweet.userId === this.user.id) && tweet.media?.length) };
+        this.lastPage = page;
+        const visibleBefore = this.isFeed ? this.visibleItems().length : 0;
+        const repeatedPosts = this.isFeed ? tweets.filter(tweet => this.postIds.has(tweet.id)).length : 0;
+        const added = this.addTweets(tweets, page);
+        const visibleAdded = this.isFeed ? Math.max(0, this.visibleItems().length - visibleBefore) : added;
+        const repeatedCursor = this.isFeed ? this.recordFeedProgress(tweets, seenTweetIds, inputCursor, cursor, visibleAdded) : cursor === inputCursor;
+        if (!cursor || (!this.isFeed && repeatedCursor)) this.ended = true;
         this.cursor = cursor;
-        this.emptyPages = added ? 0 : this.emptyPages + 1;
-        if (this.emptyPages >= MAX_EMPTY_PAGES) this.paused = true;
+        this.emptyPages = visibleAdded ? 0 : this.emptyPages + 1;
+        if (this.emptyPages >= MAX_EMPTY_PAGES || (this.isFeed && this.feedPauseReason)) this.paused = true;
+        if (this.isFeed) {
+          FeedDiagnostics.record('grid-added', { feed: this.isArtistFeed ? 'artist' : this.homeFeed, receivedPosts: tweets.length,
+            repeatedPosts, newPosts: tweets.length - repeatedPosts, addedItems: added, visibleAdded,
+            totalItems: this.items.length, visibleItems: this.visibleItems().length, hasNextCursor: Boolean(cursor),
+            cursorChanged: Boolean(cursor && cursor !== inputCursor), repeatedCursor, emptyPages: this.emptyPages,
+            recentVisibleAdded: this.feedPageYield.reduce((sum, count) => sum + count, 0), paused: this.paused, ended: this.ended });
+          if (this.paused && !this.ended) FeedDiagnostics.record('pagination-paused', {
+            feed: this.isArtistFeed ? 'artist' : this.homeFeed, reason: this.feedPauseReason || 'sparse', pages: this.feedPageYield.length });
+        }
         this.loading = false;
+        if (this.progressEnabled && this.items.length) {
+          this.progressReady = true;
+          this.scheduleReadingSave({ touch: false });
+          this.renderReadingProgress();
+        }
         if (this.ended) this.setStatus('end');
-        else if (this.paused) this.setStatus('more');
+        else if (this.paused) this.setStatus(this.isFeed ? 'feed-paused' : 'more');
         else if (this.sentinelVisible) this.loadMore();
         else this.setStatus('idle');
       } catch (e) {
-        if (session !== this.session) return;
+        if (session !== this.session || !this.checkViewer()) return;
         this.loading = false;
         this.showError(e);
       }
     }
 
-    addTweets(tweets) {
+    addTweets(tweets, page = null) {
       let added = 0;
       const frag = document.createDocumentFragment();
       for (const tweet of tweets) {
-        if (tweet.isRetweet || (tweet.userId && tweet.userId !== this.user.id)) continue;
-        if (!tweet.media.length) continue;
+        if (!this.isFeed && (tweet.isRetweet || (tweet.userId && tweet.userId !== this.user.id))) continue;
+        if (!tweet.media.length && !this.isFeed) continue;
         this.postIds.add(tweet.id);
-        for (const media of tweet.media) {
+        const attachments = tweet.media.length ? tweet.media : [{ kind: 'text', key: 'text', index: 0, w: 1, h: 1 }];
+        for (const media of attachments) {
           const id = `${tweet.id}:${media.key}`;
           if (this.itemIds.has(id)) continue;
           this.itemIds.add(id);
-          const item = { id, tweet, media, order: this.items.length, dupOf: null, el: null, img: null, variant: null, sig: null, noHash: false };
-          const exact = this.keyIndex.get(media.key);
-          if (exact) item.dupOf = exact.dupOf || exact; else this.keyIndex.set(media.key, item);
+          const item = { id, tweet, media, page, order: this.items.length, dupOf: null, el: null, img: null, variant: null, sig: null, noHash: false };
+          if (media.kind !== 'text') {
+            const exact = this.keyIndex.get(media.key);
+            if (exact) item.dupOf = exact.dupOf || exact; else this.keyIndex.set(media.key, item);
+          }
           this.items.push(item);
           frag.append(this.renderItem(item));
           added++;
@@ -1740,84 +4373,183 @@ html.xg-lock { overflow: hidden !important; }
 
     renderItem(item) {
       const { tweet, media } = item;
-      const card = el('article', 'xg-card');
-      card.dataset.id = item.id;
-      card.dataset.kind = media.kind;
-      card.dataset.xgDownloadUrl = downloadTarget(item).url;  // the companion hashes exactly what a download would fetch
-
-      const link = el('a', 'xg-media');
-      link.href = `${tweet.url}/${media.kind === 'photo' ? 'photo' : 'video'}/${media.index}`;
-      link.target = '_blank'; link.rel = 'noopener';
-      const img = el('img', 'xg-img');
-      img.loading = 'lazy'; img.decoding = 'async';
-      img.alt = tweet.text.slice(0, 200);
-      img.crossOrigin = 'anonymous';
-      img.addEventListener('load', () => { img.classList.add('xg-loaded'); this.onImageLoad(item); });
-      img.addEventListener('error', () => {
-        if (img.getAttribute('crossorigin') !== null) { item.noHash = true; img.removeAttribute('crossorigin'); const src = img.src; img.removeAttribute('src'); img.src = src; }
+      const textOnly = media.kind === 'text';
+      const card = el('article', `xg-card${textOnly ? ' xg-text-card' : ''}`);
+      card.dataset.id = item.id; card.dataset.kind = media.kind;
+      if (!textOnly) card.dataset.xgDownloadUrl = downloadTarget(item).url;
+      card.addEventListener('pointermove', e => {
+        if (e.pointerType !== 'mouse' || e.movementX || e.movementY) this.pointGridItem(item);
       });
-      link.append(img);
-      if (tweet.media.length > 1) link.append(el('span', 'xg-count', `${ICONS.copies}${media.index}/${tweet.media.length}`));
-      if (media.kind !== 'photo') {
-        item.playOverlay = el('span', 'xg-play-center', ICONS.play);
-        item.playOverlay.setAttribute('aria-hidden', 'true');
-        link.append(item.playOverlay);
-        link.append(el('span', 'xg-play', `${ICONS.play}${media.kind === 'gif' ? 'GIF' : formatDuration(media.duration)}`));
-        card.addEventListener('mouseenter', () => this.startPreview(item, link));
-        card.addEventListener('mouseleave', () => {
-          if (this.preview?.item === item && !this.preview.seeking) this.stopPreview();
+      card.addEventListener('pointerdown', () => this.pointGridItem(item));
+      card.addEventListener('focusin', () => this.selectGridItem(item, { activate: true }));
+      let img = null;
+      const link = el(textOnly ? 'div' : 'a', `xg-media${textOnly ? ' xg-text-surface' : ''}`);
+      if (textOnly) {
+        link.tabIndex = 0; link.setAttribute('aria-label', T.textPost);
+        item.postHTML = postMarkup(tweet, { collapse: false, feedAvatars: this.isHome });
+        link.append(el('div', 'xg-text-content', item.postHTML));
+        const read = el('button', 'xg-read-post', escapeHtml(T.shortcutOpen));
+        read.addEventListener('click', e => { e.stopPropagation(); this.openLightbox(item); });
+        link.append(read);
+      } else {
+        link.href = `${tweet.url}/${media.kind === 'photo' ? 'photo' : 'video'}/${media.index}`;
+        link.target = '_blank'; link.rel = 'noopener';
+        img = el('img', 'xg-img');
+        img.loading = 'lazy'; img.decoding = 'async'; img.alt = tweet.text.slice(0, 200); img.crossOrigin = 'anonymous';
+        img.addEventListener('load', () => { img.classList.add('xg-loaded'); this.onImageLoad(item); });
+        img.addEventListener('error', () => {
+          if (img.getAttribute('crossorigin') !== null) { item.noHash = true; img.removeAttribute('crossorigin'); const src = img.src; img.removeAttribute('src'); img.src = src; }
         });
-        link.addEventListener('dragstart', (e) => { if (this.preview?.seeking) e.preventDefault(); });
+        link.append(img);
+        if (media.kind !== 'photo') {
+          item.playOverlay = el('span', 'xg-play-center', ICONS.play);
+          item.playOverlay.setAttribute('aria-hidden', 'true'); link.append(item.playOverlay);
+          link.append(el('span', 'xg-play', `${ICONS.play}${media.kind === 'gif' ? 'GIF' : formatDuration(media.duration)}`));
+          card.addEventListener('mouseenter', () => { if (!this.previewFromNavigation) this.startPreview(item, link); });
+          card.addEventListener('mouseleave', () => { if (!this.previewFromNavigation && this.preview?.item === item && !this.preview.seeking) this.stopPreview(); });
+          link.addEventListener('dragstart', e => { if (this.preview?.seeking) e.preventDefault(); });
+        }
       }
-      link.addEventListener('click', (e) => {
+      link.addEventListener('click', e => {
         if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-        e.preventDefault();
-        this.openLightbox(item);
+        if (textOnly && (e.target.closest('a, button') || window.getSelection()?.toString())) return;
+        e.preventDefault(); this.openLightbox(item);
       });
-
+      card.append(link);
+      if (!textOnly) {
+        const caption = el('div', 'xg-card-text');
+        const preview = el('span', 'xg-card-text-line');
+        preview.textContent = String(tweet.text || '').split(/\r?\n/).find(line => line.trim()) || '';
+        const panel = el('div', 'xg-card-text-panel'), copy = el('span', 'xg-card-text-copy');
+        copy.textContent = String(tweet.text || '').trim(); panel.append(copy); panel.setAttribute('aria-hidden', 'true');
+        caption.tabIndex = 0; caption.dir = 'auto'; caption.append(preview, panel); card.append(caption);
+        Object.assign(item, { caption, captionPreview: preview, captionPanel: panel, captionCopy: copy });
+        caption.addEventListener('pointerenter', () => { item.captionHovered = true; this.expandCardCaption(item, true); });
+        caption.addEventListener('pointerleave', () => {
+          item.captionHovered = false;
+          if (!caption.contains(document.activeElement)) this.expandCardCaption(item, false);
+        });
+        caption.addEventListener('focusin', () => this.expandCardCaption(item, true));
+        caption.addEventListener('focusout', event => {
+          if (!item.captionHovered && !caption.contains(event.relatedTarget)) this.expandCardCaption(item, false);
+        });
+        if (this.isHome) {
+          const authors = el('div'); authors.innerHTML = feedAuthorsMarkup(tweet);
+          if (authors.firstElementChild) card.append(authors.firstElementChild);
+        }
+      }
+      if (tweet.media.length > 1) {
+        const badge = el('button', 'xg-count', `${ICONS.copies}${media.index}/${tweet.media.length}`);
+        badge.type = 'button';
+        badge.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); this.togglePostGroup(item); });
+        item.countBadge = badge; card.append(badge);
+      }
+      if (tweet.hasQuote || tweet.quote) {
+        const indicator = el('span', 'xg-quote-indicator', ICONS.quote);
+        indicator.title = T.quote; indicator.setAttribute('role', 'img'); indicator.setAttribute('aria-label', T.quote); card.append(indicator);
+      }
       const meta = el('footer', 'xg-meta');
-      meta.innerHTML = `<span class="xg-likes" title="${T.likes}">${ICONS.heart}<span>${formatCount(tweet.favs)}</span></span>
-        <span class="xg-date" title="${escapeHtml(tweet.createdAt.toLocaleString())}">${formatDate(tweet.createdAt)}</span><span class="xg-spacer"></span>
-        <button class="xg-icon-btn xg-search" title="${T.searchHint}" aria-label="${T.search}">${ICONS.search}</button>
-        <button class="xg-icon-btn xg-dl" title="${T.download}" aria-label="${T.download}">${ICONS.download}</button>
+      const date = new Date(tweet.createdAt);
+      const validDate = Number.isFinite(date.getTime());
+      meta.innerHTML = `${tweet.repostedBy ? `<span class="xg-repost-indicator" role="img" aria-label="${escapeHtml(T.reposted)}" title="${escapeHtml(T.reposted + (tweet.repostedBy.screenName ? ` · @${tweet.repostedBy.screenName}` : ''))}">${ICONS.repost}</span>` : ''}${commentCountMarkup(tweet)}
+        <span class="xg-date" title="${escapeHtml(`${tweet.screenName ? `@${tweet.screenName} · ` : ''}${validDate ? date.toLocaleString(dateLocale) : ''}`)}">${this.isFeed && tweet.screenName ? escapeHtml(`@${tweet.screenName}`) : validDate ? formatDate(date) : ''}</span><span class="xg-spacer"></span>
+        ${textOnly ? '' : `<button class="xg-icon-btn xg-search" title="${T.searchHint}" aria-label="${T.search}">${ICONS.search}</button><button class="xg-icon-btn xg-dl" title="${T.download}" aria-label="${T.download}">${ICONS.download}</button>`}
         <a class="xg-icon-btn xg-open" href="${escapeHtml(tweet.url)}" target="_blank" rel="noopener" title="${T.open}" aria-label="${T.open}">${ICONS.external}</a>`;
-      meta.querySelector('.xg-search').addEventListener('click', () => openInBackground(searchUrl(media)));
-      const dl = meta.querySelector('.xg-dl');
-      dl.addEventListener('click', () => downloadItem(item, dl));
-
-      card.append(link, meta);
-      item.nav = [];
+      meta.prepend(createLikeButton(tweet));
+      if (!textOnly) {
+        meta.querySelector('.xg-search').addEventListener('click', () => openInBackground(searchUrl(media)));
+        const dl = meta.querySelector('.xg-dl'); dl.addEventListener('click', () => downloadItem(item, dl));
+      }
+      card.append(meta); item.nav = [];
       if (tweet.media.length > 1) for (const [delta, name, icon, label] of [[-1, 'prev', ICONS.chevronLeft, T.prev], [1, 'next', ICONS.chevronRight, T.next]]) {
         const button = el('button', `xg-card-nav xg-card-${name}`, icon);
-        button.hidden = true;
-        button.setAttribute('aria-label', label);
-        button.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this.stepCard(item, delta, name); });
-        card.append(button);
-        item.nav.push(button);
+        button.hidden = true; button.setAttribute('aria-label', label);
+        button.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); this.stepCard(item, delta, name); });
+        card.append(button); item.nav.push(button);
       }
       item.el = card; item.img = img;
       return card;
     }
 
     stepCard(item, delta, direction) {
+      this.releaseResumePause();
       const stack = item.stack;
       if (!stack || stack.length < 2) return;
       const next = stack[(stack.indexOf(item) + delta + stack.length) % stack.length];
       this.stopPreview();
-      this.cardSelections.set(item.tweet.id, next.id);
-      this.layout();
+      if (!this.revealStackItem(next)) return;
+      this.selectGridItem(next, { activate: true });
       next.el.querySelector(`.xg-card-${direction}`)?.focus({ preventScroll: true });
-      if (next.el.matches(':hover')) this.startPreview(next, next.el.querySelector('.xg-media'));
     }
 
     // Keep the media model intact; only choose which existing card occupies each grid slot.
+    renderTextButton() {
+      this.textBtn?.classList.toggle('xg-active', Boolean(settings.showText));
+      this.textBtn?.setAttribute('aria-pressed', String(Boolean(settings.showText)));
+    }
+
+    toggleCardText() {
+      if (this.expandedCaption) this.expandCardCaption(this.expandedCaption, false);
+      settings.showText = !settings.showText;
+      saveSettings(); this.renderTextButton(); this.layout();
+      const item = this.visibleItems()[this.lightboxIndex] || this.selectedGridItem();
+      if (item) this.selectGridItem(item, { scroll: true });
+    }
+
+    expandCardCaption(item, expanded) {
+      if (!item?.caption) return;
+      expanded = Boolean(expanded && settings.showText && item.layoutRect && !item.el.hidden);
+      if (expanded && this.expandedCaption && this.expandedCaption !== item) this.expandCardCaption(this.expandedCaption, false);
+      // Measure only this caption on hover/focus. The card's layout rectangle never changes.
+      const height = expanded ? Math.max(24, Math.min(item.captionCopy.scrollHeight + 6, Math.floor(item.layoutRect.height / 2))) : 24;
+      item.caption.style.setProperty('--xg-caption-height', `${height}px`);
+      item.caption.classList.toggle('xg-caption-expanded', expanded);
+      item.captionPreview.setAttribute('aria-hidden', String(expanded));
+      item.captionPanel.setAttribute('aria-hidden', String(!expanded));
+      if (expanded) this.expandedCaption = item;
+      else if (this.expandedCaption === item) this.expandedCaption = null;
+    }
+
+    isPostCollapsed(tweet) {
+      if (tweet.media.length < 2) return false;
+      const override = this.collapseOverrides?.get(tweet.id);
+      return override ?? (settings.multiMedia === 'collapse' || (settings.multiMedia === 'vertical'
+        && tweet.media.every(media => media.w > 0 && media.h / media.w >= 1.25)));
+    }
+
+    togglePostGroup(item) {
+      if (item.tweet.media.length < 2) return;
+      const collapse = !this.isPostCollapsed(item.tweet);
+      const selected = collapse
+        ? this.items.find(candidate => candidate.tweet.id === item.tweet.id && !this.isHidden(candidate)) || item
+        : item;
+      this.collapseOverrides ??= new Map();
+      this.collapseOverrides.set(item.tweet.id, collapse);
+      this.cardSelections.set(item.tweet.id, selected.id);
+      this.stopPreview(); this.layout();
+      this.selectGridItem(selected, { scroll: true });
+      selected.countBadge?.focus({ preventScroll: true });
+    }
+
+    // Measure new/reflowed text cards in one hidden batch. Navigation only uses the cached height.
+    measureTextCards(items, width) {
+      const pending = items.filter(item => item.media.kind === 'text' && item.textMeasureWidth !== width);
+      if (!pending.length) return;
+      const host = el('div', 'xg-post-measure');
+      host.style.width = `${width}px`;
+      for (const item of pending) host.append(el('div', 'xg-text-content', item.postHTML));
+      this.root.append(host);
+      const nodes = [...host.children];
+      const heights = nodes.map(node => Math.ceil(node.scrollHeight));
+      pending.forEach((item, i) => { item.textHeight = Math.max(90, heights[i]); item.textMeasureWidth = width; });
+      host.remove();
+    }
+
     cardStacks(visible) {
       const byPost = new Map();
       const stacks = [];
       for (const item of visible) {
-        const media = item.tweet.media;
-        const collapse = media.length > 1 && (settings.multiMedia === 'collapse'
-          || (settings.multiMedia === 'vertical' && media.every((m) => m.w > 0 && m.h / m.w >= 1.25)));
+        const collapse = this.isPostCollapsed(item.tweet);
         if (!collapse) { stacks.push([item]); continue; }
         let stack = byPost.get(item.tweet.id);
         if (!stack) { stack = []; byPost.set(item.tweet.id, stack); stacks.push(stack); }
@@ -1827,7 +4559,8 @@ html.xg-lock { overflow: hidden !important; }
     }
 
     startPreview(item, link) {
-      if (!this.isOpen || this.lightboxIndex >= 0 || item.el.hidden || !item.media.videoUrl) return;
+      if (!this.isOpen || this.lightboxIndex >= 0 || item.el.hidden || !item.media.videoUrl || !link) return;
+      if (this.preview?.item === item) return;
       this.stopPreview();
       const video = el('video', 'xg-preview');
       this.applyVolume(video, item.media);
@@ -1885,7 +4618,7 @@ html.xg-lock { overflow: hidden !important; }
         bar.classList.remove('xg-seeking');
         // The card's mouseleave is ignored while dragging; stop now if the pointer ended outside it.
         const under = document.elementFromPoint(e.clientX, e.clientY);
-        if (!under || !item.el.contains(under)) this.stopPreview();
+        if (!this.previewFromNavigation && (!under || !item.el.contains(under))) this.stopPreview();
       };
       bar.addEventListener('pointerup', release);
       bar.addEventListener('pointercancel', release);
@@ -1948,7 +4681,7 @@ html.xg-lock { overflow: hidden !important; }
     }
 
     isHidden(item) {
-      return (settings.hideDuplicates && Boolean(item.dupOf)) || (settings.showVideos === false && item.media.kind !== 'photo')
+      return (settings.hideDuplicates && Boolean(item.dupOf)) || (settings.showVideos === false && ['video', 'gif'].includes(item.media.kind))
         || this.isHiddenReply(item.tweet) || Boolean(item.el?.dataset?.xgHide);
     }
 
@@ -1976,7 +4709,8 @@ html.xg-lock { overflow: hidden !important; }
       this.root.classList.toggle('xg-compact', compact);
       this.root.classList.toggle('xg-tiny', colW < TINY_BELOW);
       this.root.classList.toggle('xg-rows', rows);
-      const metaH = compact ? META_HEIGHT_COMPACT : META_HEIGHT;
+      const metaH = (compact ? META_HEIGHT_COMPACT : META_HEIGHT) + (settings.showText ? 24 : 0);
+      this.root.classList.toggle('xg-show-text', Boolean(settings.showText));
 
       const visible = [];
       for (const item of this.items) {
@@ -1999,12 +4733,19 @@ html.xg-lock { overflow: hidden !important; }
           item.frameRatio = ratio;
           item.el.hidden = item !== active;
           item.el.classList.toggle('xg-stacked', stack.length > 1);
+          if (item.countBadge) {
+            const collapsed = this.isPostCollapsed(item.tweet);
+            item.countBadge.setAttribute('aria-expanded', String(!collapsed));
+            item.countBadge.title = collapsed ? T.expandPost : T.collapsePost;
+            item.countBadge.setAttribute('aria-label', `${item.media.index}/${item.tweet.media.length} · ${item.countBadge.title}`);
+          }
           for (const button of item.nav) button.hidden = stack.length < 2;
           if (item !== active && this.preview?.item === item) this.stopPreview();
         }
         cards.push(active);
       }
-      const groups = settings.groupByMonth ? this.groupByMonth(cards) : [{ key: null, items: cards }];
+      this.measureTextCards(cards, colW);
+      const groups = !this.isFeed && settings.groupByMonth ? this.groupByMonth(cards) : [{ key: null, items: cards }];
       const usedHeaders = new Set();
       const ctx = { n, colW, metaH };
       let y = 0;
@@ -2022,41 +4763,104 @@ html.xg-lock { overflow: hidden !important; }
       }
       for (const [key, header] of this.groupHeaders) if (!usedHeaders.has(key)) header.hidden = true;
       this.grid.style.height = `${Math.max(0, Math.round(y) - GRID_GAP)}px`;
+      this.renderPostOutlines(cards);
+      this.indexNavigation();
+      this.measureNavigationViewport();
+      if (this.expandedCaption) this.expandCardCaption(this.expandedCaption, true);
+      this.scheduleReadingSave({ touch: false });
     }
 
-    // Masonry: each card goes to the currently shortest column. Returns the bottom edge.
+    // Masonry uses each consecutive row-sized set as the height reference for text cards.
     layoutMasonry(items, y0, { n, colW, metaH }) {
       const heights = new Array(n).fill(y0);
-      for (const item of items) {
-        let col = 0;
-        for (let i = 1; i < n; i++) if (heights[i] < heights[col]) col = i;
-        const imgH = Math.round(colW * item.frameRatio);
-        this.placeCard(item, col, heights[col], colW, imgH);
-        heights[col] += imgH + metaH + GRID_GAP;
+      const half = Math.max(90, (this.root.clientHeight || 800) / 2 - metaH);
+      for (let index = 0; index < items.length; index += n) {
+        const row = items.slice(index, index + n);
+        const rowHeight = Math.max(0, ...row.filter(it => it.media.kind !== 'text').map(it => Math.round(colW * it.frameRatio)));
+        for (const item of row) {
+          let col = 0;
+          for (let i = 1; i < n; i++) if (heights[i] < heights[col]) col = i;
+          const imgH = item.media.kind === 'text'
+            ? Math.max(66, Math.min(item.textHeight || 90, Math.max(half, rowHeight) + (settings.showText ? 24 : 0)) - (settings.showText ? 24 : 0))
+            : Math.round(colW * item.frameRatio);
+          this.placeCard(item, col, heights[col], colW, imgH, metaH);
+          heights[col] += imgH + metaH + GRID_GAP;
+        }
       }
       return items.length ? Math.max(...heights) : y0;
     }
 
-    // Aligned rows: every card in a row shares the tallest image height (capped), images fit inside.
+    // Text can grow a short row up to half the viewport; a taller media row remains the limit.
     layoutRows(items, y0, { n, colW, metaH }) {
       let y = y0;
       const maxImgH = Math.round(colW * ROW_MAX_RATIO);
+      const half = Math.max(90, (this.root.clientHeight || 800) / 2 - metaH);
       for (let i = 0; i < items.length; i += n) {
         const row = items.slice(i, i + n);
-        const imgH = Math.min(maxImgH, Math.max(...row.map((it) => Math.round(colW * it.frameRatio))));
-        row.forEach((item, col) => this.placeCard(item, col, y, colW, imgH));
+        const mediaH = Math.min(maxImgH, Math.max(0, ...row.filter(it => it.media.kind !== 'text').map(it => Math.round(colW * it.frameRatio))));
+        const textH = Math.max(0, ...row.filter(it => it.media.kind === 'text').map(it => Math.max(66, (it.textHeight || 90) - (settings.showText ? 24 : 0))));
+        const imgH = Math.max(mediaH, Math.min(textH, Math.max(half, mediaH)));
+        row.forEach((item, col) => this.placeCard(item, col, y, colW, imgH, metaH));
         y += imgH + metaH + GRID_GAP;
       }
       return y;
     }
 
-    placeCard(item, col, top, colW, imgH) {
+    placeCard(item, col, top, colW, imgH, metaH) {
       const card = item.el;
+      if (item.media.kind === 'text') card.classList.toggle('xg-text-clipped', (item.textHeight || 90) > imgH + (settings.showText ? 24 : 0));
+      item.layoutFrame = [col, top, colW, imgH, metaH];
+      item.layoutRect = { x: Math.round(col * (colW + GRID_GAP)), y: Math.round(top), width: colW, height: imgH + metaH };
+      card.style.height = `${imgH + metaH}px`; // retain geometry when off-screen contents are skipped
       card.style.width = `${colW}px`;
       card.style.left = `${Math.round(col * (colW + GRID_GAP))}px`;
       card.style.top = `${Math.round(top)}px`;
       card.style.setProperty('--xg-img-h', `${imgH}px`);
       this.ensureVariant(item, colW);
+    }
+
+    renderPostOutlines(cards) {
+      const posts = new Map(), used = new Set();
+      for (const item of cards) {
+        if (!posts.has(item.tweet.id)) posts.set(item.tweet.id, []);
+        posts.get(item.tweet.id).push(item);
+      }
+      for (const [id, items] of posts) {
+        if (items.length === 1 && items[0].stack.length === 1) continue;
+        used.add(id);
+        let outline = this.postOutlines.get(id);
+        if (!outline) {
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          svg.setAttribute('class', 'xg-post-outline');
+          svg.setAttribute('aria-hidden', 'true');
+          svg.setAttribute('focusable', 'false');
+          let hash = 2166136261;
+          for (const ch of String(id)) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619);
+          svg.style.color = `hsl(${(hash >>> 0) % 360} 68% ${this.palette?.key === 'light' ? 40 : 67}%)`;
+          svg.append(path);
+          this.grid.append(svg);
+          outline = { svg, path, signature: '' };
+          this.postOutlines.set(id, outline);
+        }
+        const rects = items.map((item) => item.layoutRect);
+        const signature = JSON.stringify(rects);
+        if (signature !== outline.signature) {
+          const contours = postOutlineContours(rects);
+          const points = contours.flat();
+          const x = Math.min(...points.map((p) => p[0])), y = Math.min(...points.map((p) => p[1]));
+          const width = Math.max(...points.map((p) => p[0])) - x, height = Math.max(...points.map((p) => p[1])) - y;
+          Object.assign(outline.svg.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
+          outline.svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+          outline.path.setAttribute('d', roundedPostOutline(contours, x, y));
+          outline.signature = signature;
+        }
+        outline.svg.classList.toggle('xg-post-outline-active', this.selectedItem?.tweet.id === id && !this.selectedItem.el.hidden);
+      }
+      for (const [id, outline] of this.postOutlines) if (!used.has(id)) {
+        outline.svg.remove();
+        this.postOutlines.delete(id);
+      }
     }
 
     // Buckets items by calendar month, newest month first; order inside a month follows the current sort.
@@ -2083,6 +4887,7 @@ html.xg-lock { overflow: hidden !important; }
     }
 
     ensureVariant(item, colW) {
+      if (item.media.kind === 'text') return;
       const want = pickVariant(item.media, colW);
       if (item.variant && VARIANT_RANK[want] <= VARIANT_RANK[item.variant]) return;
       item.variant = want;
@@ -2099,41 +4904,71 @@ html.xg-lock { overflow: hidden !important; }
       if (!this.lb) {
         const lb = el('div', 'xg-lb');
         lb.setAttribute('role', 'dialog');
+        lb.setAttribute('aria-label', T.tab);
+        lb.tabIndex = -1;
         lb.innerHTML = `
           <div class="xg-lb-top">
             <button class="xg-round xg-lb-close" title="${T.close}" aria-label="${T.close}">${ICONS.close}</button>
             <span class="xg-lb-counter"></span>
+            <span class="xg-lb-group-counter" hidden></span>
+            <button class="xg-round xg-lb-shortcuts" title="${T.shortcuts} (?)" aria-label="${T.shortcuts}" aria-haspopup="dialog">?</button>
+            <div class="xg-zoom-controls" title="${T.zoomHint}">
+              <button class="xg-round xg-zoom-out" title="${T.zoomOut}" aria-label="${T.zoomOut}">${ICONS.minus}</button>
+              <button class="xg-zoom-fit" title="${T.zoomFit}" aria-label="${T.zoomFit}">100%</button>
+              <button class="xg-round xg-zoom-in" title="${T.zoomIn}" aria-label="${T.zoomIn}">${ICONS.plus}</button>
+            </div>
           </div>
           <div class="xg-lb-stage">
-            <button class="xg-lb-nav xg-lb-prev" title="${T.prev}" aria-label="${T.prev}">${ICONS.chevronLeft}</button>
-            <img class="xg-lb-img" alt="">
-            <video class="xg-lb-video" playsinline preload="metadata" hidden></video>
+            <div class="xg-lb-quick-like" hidden></div>
+            <button class="xg-lb-nav xg-lb-prev" title="${T.prev} (← / K)" aria-label="${T.prev}" aria-keyshortcuts="ArrowLeft K">${ICONS.chevronLeft}</button>
+            <div class="xg-lb-viewport">
+              <img class="xg-lb-img" alt="">
+              <video class="xg-lb-video" playsinline preload="metadata" hidden></video>
+            </div>
             <div class="xg-lb-loader xg-spinner" role="status" aria-label="${T.loading}" hidden></div>
-            <button class="xg-lb-nav xg-lb-next" title="${T.next}" aria-label="${T.next}">${ICONS.chevronRight}</button>
+            <button class="xg-lb-nav xg-lb-next" title="${T.next} (→ / J)" aria-label="${T.next}" aria-keyshortcuts="ArrowRight J">${ICONS.chevronRight}</button>
           </div>
-          <div class="xg-lb-bottom">
+          <aside class="xg-lb-drawer">
+            <button class="xg-lb-drawer-toggle" type="button" aria-controls="xg-tweet-content" aria-keyshortcuts="I"></button>
+          <div class="xg-lb-bottom" id="xg-tweet-content">
             <div class="xg-lb-text"></div>
             <div class="xg-lb-stats"></div>
             <div class="xg-lb-actions">
               <button class="xg-pill xg-lb-search" title="${T.searchHint}">${ICONS.search}<span>${T.search}</span></button>
-              <button class="xg-pill xg-lb-dl">${ICONS.download}<span>${T.download}</span></button>
-              <button class="xg-pill xg-lb-copy" aria-keyshortcuts="Control+C Meta+C">${ICONS.copies}<span aria-live="polite">${T.copy}</span></button>
-              <a class="xg-pill xg-lb-open" target="_blank" rel="noopener">${ICONS.external}<span>${T.open}</span></a>
+              <button class="xg-pill xg-lb-dl" title="${T.download} (D)" aria-keyshortcuts="D">${ICONS.download}<span>${T.download}</span></button>
+              <button class="xg-pill xg-lb-copy" title="${T.copyFull} (Ctrl/Cmd+C)" aria-keyshortcuts="Control+C Meta+C">${ICONS.copies}<span aria-live="polite">${T.copy}</span></button>
+              <a class="xg-pill xg-lb-open" target="_blank" rel="noopener" title="${T.open} (O)" aria-keyshortcuts="O">${ICONS.external}<span>${T.open}</span></a>
             </div>
-          </div>`;
+          </div></aside>`;
+        lb.querySelector('.xg-lb-drawer-toggle').addEventListener('click', (event) => { event.stopPropagation(); this.togglePostDrawer(); });
+        lb.querySelector('.xg-lb-text').addEventListener('click', togglePostExpansion);
         lb.querySelector('.xg-lb-close').addEventListener('click', () => this.closeLightbox());
+        lb.querySelector('.xg-lb-shortcuts').addEventListener('click', () => this.openShortcutHelp());
         lb.querySelector('.xg-lb-prev').addEventListener('click', (e) => { e.stopPropagation(); this.stepLightbox(-1); });
         lb.querySelector('.xg-lb-next').addEventListener('click', (e) => { e.stopPropagation(); this.stepLightbox(1); });
-        lb.querySelector('.xg-lb-stage').addEventListener('click', (e) => { if (e.target === e.currentTarget || e.target.classList.contains('xg-lb-img')) this.closeLightbox(); });
-        lb.querySelector('.xg-lb-dl').addEventListener('click', (e) => { const it = this.visibleItems()[this.lightboxIndex]; if (it) downloadItem(it, e.currentTarget); });
+        const viewport = lb.querySelector('.xg-lb-viewport');
+        let pointerOnBackdrop = true;
+        // Pointer capture during zoom retargets clicks to the viewport even when a tap began on media.
+        viewport.addEventListener('pointerdown', e => { pointerOnBackdrop = e.target === viewport; }, true);
+        viewport.addEventListener('click', e => {
+          if (e.target === viewport && pointerOnBackdrop && Date.now() >= (this.zoom?.suppressClickUntil || 0)) this.closeLightbox();
+        });
+        lb.querySelector('.xg-lb-dl').addEventListener('click', (e) => { const it = this.visibleItems()[this.lightboxIndex]; if (it && it.media.kind !== 'text') downloadItem(it, e.currentTarget); });
         lb.querySelector('.xg-lb-copy').addEventListener('click', () => this.copyLightboxPhoto());
-        lb.querySelector('.xg-lb-search').addEventListener('click', () => { const it = this.visibleItems()[this.lightboxIndex]; if (it) openInBackground(searchUrl(it.media)); });
+        lb.querySelector('.xg-lb-search').addEventListener('click', () => { const it = this.visibleItems()[this.lightboxIndex]; if (it && it.media.kind !== 'text') openInBackground(searchUrl(it.media)); });
         // The spinner stays while a sharper photo is still pending and while the player is buffering.
         const lbImg = lb.querySelector('.xg-lb-img');
-        lbImg.addEventListener('load', () => this.onLightboxImageSettled());
-        lbImg.addEventListener('error', () => this.onLightboxImageSettled());
+        lbImg.addEventListener('load', () => this.onLightboxImageSettled(lbImg));
+        lbImg.addEventListener('error', () => this.onLightboxImageSettled(lbImg, { failed: true }));
         const lbVideo = lb.querySelector('.xg-lb-video');
-        for (const type of ['canplay', 'playing', 'error']) lbVideo.addEventListener(type, () => this.setLightboxLoading(false));
+        for (const type of ['canplay', 'playing', 'error']) lbVideo.addEventListener(type, () => {
+          // Ignore queued events belonging to an old/cleared source.
+          if (lbVideo.hidden || !lbVideo.getAttribute('src')) return;
+          if (type !== 'error' && lbVideo.readyState < 2) return;
+          if (type === 'error' && !lbVideo.error) return;
+          lbVideo.classList.remove('xg-lb-placeholder');
+          this.setLightboxLoading(false);
+        });
         lbVideo.addEventListener('waiting', () => { if (lbVideo.src) this.setLightboxLoading(true); });
         // Mute / volume changes made in the native player keep the header sound control in sync.
         lb.querySelector('.xg-lb-video').addEventListener('volumechange', (e) => {
@@ -2147,15 +4982,53 @@ html.xg-lock { overflow: hidden !important; }
           saveSettings();
           this.renderSoundButton();
         });
-        // Mouse wheel / touchpad flips photos; the grid underneath must not scroll meanwhile.
-        lb.addEventListener('wheel', (e) => { e.preventDefault(); this.onLightboxWheel(e); }, { passive: false });
+        // Wheel zoom stays under the cursor; Shift+wheel retains the previous navigation shortcut.
+        lb.addEventListener('wheel', (e) => {
+          if (e.shiftKey) { e.preventDefault(); this.onLightboxWheel(e); }
+          else if (!lb.classList.contains('xg-lb-text-only') && lb.querySelector('.xg-lb-stage').contains(e.target)) { e.preventDefault(); this.zoom.wheel(e); }
+        }, { passive: false });
         this.lb = lb;
+        this.zoom = new LightboxZoom(lb, (scale) => { if (scale > 1) this.loadLightboxOriginal(); });
       }
       this.wheelAcc = 0;
       this.wheelAt = 0;
       this.root.append(this.lb);
       this.lightboxIndex = idx;
       this.renderLightbox();
+      this.lb.focus({ preventScroll: true });
+    }
+
+    togglePostDrawer() {
+      if (!this.lb || this.lightboxIndex < 0 || this.lb.classList.contains('xg-lb-text-only')) return;
+      settings.showViewerPost = settings.showViewerPost === false;
+      saveSettings();
+      this.renderPostDrawer();
+      this.zoom?.render?.();
+    }
+
+    renderPostDrawer() {
+      if (!this.lb) return;
+      // Text cards use the post itself as their main content; don't leave an empty viewer.
+      const textOnly = this.lb.classList.contains('xg-lb-text-only');
+      const hidden = !textOnly && settings.showViewerPost === false;
+      const panel = this.lb.querySelector('.xg-lb-bottom');
+      const button = this.lb.querySelector('.xg-lb-drawer-toggle');
+      const quickLike = this.lb.querySelector('.xg-lb-quick-like');
+      if (hidden && panel.contains?.(document.activeElement)) button.focus({ preventScroll: true });
+      if (!hidden && quickLike.contains?.(document.activeElement)) button.focus({ preventScroll: true });
+      this.lb.classList.toggle('xg-lb-drawer-hidden', hidden);
+      panel.hidden = hidden;
+      button.hidden = textOnly;
+      button.textContent = hidden ? '<<' : '>>';
+      button.title = hidden ? T.showPostDrawer : T.hidePostDrawer;
+      button.setAttribute('aria-label', button.title);
+      button.setAttribute('aria-expanded', String(!hidden));
+      quickLike.hidden = !hidden;
+      const tweet = hidden ? this.visibleItems()[this.lightboxIndex]?.tweet : null;
+      if (tweet && quickLike.querySelector('.xg-like-button')?.dataset?.tweetId !== tweet.id) {
+        quickLike.innerHTML = ''; quickLike.prepend(createLikeButton(tweet));
+      } else if (!hidden) quickLike.innerHTML = '';
+      if (!hidden) refreshPostExpansion(this.lb.querySelector('.xg-lb-text'));
     }
 
     onLightboxWheel(e) {
@@ -2176,15 +5049,29 @@ html.xg-lock { overflow: hidden !important; }
       this.wheelAt = now;
     }
 
-    async copyLightboxPhoto() {
-      const item = this.visibleItems()[this.lightboxIndex];
-      if (item?.media.kind !== 'photo') return;
-      const button = this.lb.querySelector('.xg-lb-copy');
-      if (button.classList.contains('xg-busy')) return;
-      const label = button.querySelector('span');
+    async copyPostUrl(item) {
+      if (!item?.tweet || this.copyInProgress) return;
+      this.copyInProgress = true;
+      try {
+        await navigator.clipboard.writeText(copiedPostUrl(item.tweet));
+        showLikeNotice(T.postUrlCopied, { success: true });
+      } catch {
+        showLikeNotice(T.postUrlCopyFailed);
+      } finally { this.copyInProgress = false; }
+    }
+
+    copyLightboxPhoto() {
+      return this.copySelectedPhoto(this.visibleItems()[this.lightboxIndex], this.lb?.querySelector('.xg-lb-copy'));
+    }
+
+    async copySelectedPhoto(item, button = null) {
+      if (item?.media.kind !== 'photo' || this.copyInProgress) return;
+      this.copyInProgress = true;
+      const label = button?.querySelector('span');
       clearTimeout(this.copyFeedbackTimer);
-      button.classList.add('xg-busy');
-      label.textContent = T.copying;
+      button?.classList.add('xg-busy');
+      if (label) label.textContent = T.copying;
+      if (!button) showLikeNotice(T.copying);
       let result = T.copied;
       try {
         if (typeof ClipboardItem !== 'function' || !navigator.clipboard?.write) throw new Error('Image clipboard unavailable');
@@ -2196,15 +5083,18 @@ html.xg-lock { overflow: hidden !important; }
       } catch {
         result = T.copyFailed;
       } finally {
-        button.classList.remove('xg-busy');
+        this.copyInProgress = false;
+        button?.classList.remove('xg-busy');
       }
-      if (this.visibleItems()[this.lightboxIndex] === item) {
+      showLikeNotice(result, { success: result === T.copied });
+      if (label && this.visibleItems()[this.lightboxIndex] === item) {
         label.textContent = result;
         this.copyFeedbackTimer = setTimeout(() => { label.textContent = T.copy; }, 2500);
       }
     }
 
     stepLightbox(delta) {
+      this.releaseResumePause();
       const list = this.visibleItems();
       if (!list.length) return;
       this.lightboxIndex = (this.lightboxIndex + delta + list.length) % list.length;
@@ -2216,21 +5106,37 @@ html.xg-lock { overflow: hidden !important; }
       const list = this.visibleItems();
       const item = list[this.lightboxIndex];
       if (!item) { this.closeLightbox(); return; }
+      this.syncGridToViewer(item);
       const { tweet, media } = item;
       const lb = this.lb;
       const img = lb.querySelector('.xg-lb-img');
       const video = lb.querySelector('.xg-lb-video');
       const copy = lb.querySelector('.xg-lb-copy');
-      const isVideo = media.kind !== 'photo';
-      img.hidden = isVideo;
+      const textOnly = media.kind === 'text';
+      const isVideo = media.kind === 'video' || media.kind === 'gif';
+      lb.classList.toggle('xg-lb-text-only', textOnly);
+      this.renderPostDrawer();
+      lb.querySelector('.xg-zoom-controls').hidden = textOnly;
+      lb.querySelector('.xg-lb-dl').hidden = textOnly;
+      lb.querySelector('.xg-lb-search').hidden = textOnly;
+      this.lbOriginalItem = null;
+      img.hidden = isVideo || textOnly;
       video.hidden = !isVideo;
-      copy.hidden = isVideo;
+      this.zoom?.setMedia(media.w, media.h);
+      copy.hidden = isVideo || textOnly;
       copy.querySelector('span').textContent = T.copy;
-      if (isVideo) {
+      if (textOnly) {
+        this.lbPhotoToken = (this.lbPhotoToken || 0) + 1; this.lbPending = null;
+        img.removeAttribute('src'); img.classList.remove('xg-lb-placeholder');
+        this.stopVideo(); this.setLightboxLoading(false);
+      } else if (isVideo) {
+        this.lbPhotoToken = (this.lbPhotoToken || 0) + 1;
+        img.classList.remove('xg-lb-placeholder');
         img.removeAttribute('src');
         this.lbPending = null;
         this.setLightboxLoading(true);
-        video.poster = mediaUrl(media, 'large');
+        video.poster = item.img?.currentSrc || item.img?.src || mediaUrl(media, 'large');
+        video.classList.add('xg-lb-placeholder');
         video.loop = media.kind === 'gif';
         this.applyVolume(video, media);
         video.controls = media.kind !== 'gif';
@@ -2242,18 +5148,32 @@ html.xg-lock { overflow: hidden !important; }
         img.alt = tweet.text.slice(0, 200);
       }
       lb.querySelector('.xg-lb-counter').textContent = `${this.lightboxIndex + 1} / ${list.length}`;
-      lb.querySelector('.xg-lb-text').textContent = tweet.text;
+      const groupCounter = lb.querySelector('.xg-lb-group-counter');
+      const groupSize = tweet.media?.length || 0;
+      const groupIndex = tweet.media?.findIndex(attachment => attachment === media || attachment.key === media.key) ?? -1;
+      groupCounter.hidden = groupSize < 2 || groupIndex < 0;
+      groupCounter.innerHTML = groupCounter.hidden ? '' : `${ICONS.copies}<span>${groupIndex + 1} / ${groupSize}</span>`;
+      groupCounter.title = T.groupPosition;
+      groupCounter.setAttribute('aria-label', `${T.groupPosition}: ${groupIndex + 1} / ${groupSize}`);
+      if (this.lbPostTweet !== tweet) {
+        lb.querySelector('.xg-lb-text').innerHTML = postMarkup(tweet);
+        lb.querySelector('.xg-lb-bottom').scrollTop = 0;
+        this.lbPostTweet = tweet;
+        refreshPostExpansion(lb.querySelector('.xg-lb-text'));
+      }
       lb.querySelector('.xg-lb-stats').innerHTML = `
-        <span title="${T.likes}">${ICONS.heart}${formatCount(tweet.favs)}</span>
+        ${commentCountMarkup(tweet)}
         <span title="${T.reposts}">${ICONS.repost}${formatCount(tweet.retweets)}</span>
         ${tweet.views ? `<span title="${T.views}">${ICONS.views}${formatCount(tweet.views)}</span>` : ''}
-        <span>${formatDate(tweet.createdAt)}</span>`;
+        <span>${Number.isFinite(new Date(tweet.createdAt).getTime()) ? formatDate(new Date(tweet.createdAt)) : ''}</span>`;
+      lb.querySelector('.xg-lb-stats').prepend(createLikeButton(tweet));
       lb.querySelector('.xg-lb-open').href = tweet.url;
       // Preload neighbouring photos for snappy navigation.
       for (const d of [1, -1]) {
         const nb = list[(this.lightboxIndex + d + list.length) % list.length];
         if (nb && nb !== item && nb.media.kind === 'photo') new Image().src = mediaUrl(nb.media, 'large');
       }
+      this.scheduleReadingSave();
     }
 
     // Shows the variant the grid already holds (cached, so it paints at once) and swaps in the large one
@@ -2262,9 +5182,11 @@ html.xg-lock { overflow: hidden !important; }
       const large = mediaUrl(item.media, 'large');
       const current = item.img?.currentSrc || item.img?.src || '';
       const token = (this.lbPhotoToken = (this.lbPhotoToken || 0) + 1);
+      img.classList.remove('xg-lb-placeholder');
       this.lbPending = null;
       this.setLightboxLoading(true);
-      if (!current || current === large || (item.variant && VARIANT_RANK[item.variant] >= VARIANT_RANK.large)) {
+      // Use the displayed URL's quality: item.variant can already name a pending grid upgrade.
+      if (!current || current === large || /[?&]name=(?:large|orig)(?:&|$)/.test(current)) {
         img.src = current || large;
         this.onLightboxImageSettled(img);
         return;
@@ -2276,19 +5198,51 @@ html.xg-lock { overflow: hidden !important; }
         if (this.lightboxIndex >= 0) img.src = large;
         this.onLightboxImageSettled(img);
       };
-      loader.onerror = () => { if (this.lbPhotoToken === token) { this.lbPending = null; this.setLightboxLoading(false); } };
+      loader.onerror = () => {
+        if (this.lbPhotoToken !== token) return;
+        this.lbPending = null;
+        img.classList.remove('xg-lb-placeholder');
+        this.setLightboxLoading(false);
+      };
       loader.src = large;
       // A cached large variant (e.g. preloaded as a neighbour) is complete right away: skip the low-res step.
       if (loader.complete && loader.naturalWidth > 0) { img.src = large; this.onLightboxImageSettled(img); return; }
       this.lbPending = token;
+      img.classList.add('xg-lb-placeholder');
       img.src = current;
+    }
+
+    loadLightboxOriginal() {
+      const item = this.visibleItems()[this.lightboxIndex];
+      if (item?.media.kind !== 'photo' || this.lbOriginalItem === item) return;
+      this.lbOriginalItem = item;
+      const token = (this.lbPhotoToken = (this.lbPhotoToken || 0) + 1);
+      this.lbPending = token;
+      this.setLightboxLoading(true);
+      const loader = new Image();
+      const img = this.lb.querySelector('.xg-lb-img');
+      loader.onload = () => {
+        if (this.lbPhotoToken !== token || this.lightboxIndex < 0) return;
+        this.lbPending = null;
+        img.src = loader.src;
+        this.onLightboxImageSettled(img);
+      };
+      loader.onerror = () => {
+        if (this.lbPhotoToken !== token) return;
+        this.lbPending = null;
+        img.classList.remove('xg-lb-placeholder');
+        this.setLightboxLoading(false);
+      };
+      loader.src = mediaUrl(item.media, 'orig');
+      if (loader.complete && loader.naturalWidth > 0) loader.onload();
     }
 
     // Hides the spinner once the shown image is ready, unless a sharper variant is still on its way.
     // Setting src to an already complete image may not fire load again, hence the explicit check.
-    onLightboxImageSettled(img) {
-      if (this.lbPending) return;
-      if (img && !(img.complete && img.naturalWidth > 0)) return;
+    onLightboxImageSettled(img, { failed = false } = {}) {
+      if (this.lbPending || img?.hidden) return;
+      if (img && !failed && !(img.complete && img.naturalWidth > 0)) return;
+      img?.classList.remove('xg-lb-placeholder');
       this.setLightboxLoading(false);
     }
 
@@ -2307,11 +5261,18 @@ html.xg-lock { overflow: hidden !important; }
 
     closeLightbox() {
       if (this.lightboxIndex < 0) return;
+      const item = this.visibleItems()[this.lightboxIndex];
+      this.closeShortcutHelp();
+      this.zoom?.reset();
       this.lightboxIndex = -1;
+      this.lbPhotoToken = (this.lbPhotoToken || 0) + 1;
       this.lbPending = null;
       this.setLightboxLoading(false);
       this.stopVideo();
       this.lb?.remove();
+      this.lbPostTweet = null;
+      if (this.isOpen) this.selectGridItem(item, { focus: true, activate: true });
+      this.scheduleReadingSave();
     }
   }
 
@@ -2320,6 +5281,7 @@ html.xg-lock { overflow: hidden !important; }
      ═══════════════════════════════════════════════════════════════════════ */
 
   const gallery = new Gallery();
+  ViewerSession.onChange = () => { PostLikes.syncSession(); gallery.checkViewer(); };
 
   function findProfileTablist() {
     const profile = location.pathname.split('/')[1]?.toLowerCase();
@@ -2334,11 +5296,33 @@ html.xg-lock { overflow: hidden !important; }
     return null;
   }
 
+  function ensureHomeTab() {
+    const native = nativeHomeTabs();
+    if (!native) return;
+    const existing = native.tablist.querySelector('.xg-tab');
+    if (existing?.dataset.home === '1') return;
+    if (existing) (existing.closest('[data-xg-entry]') || existing).remove();
+    const link = el('a', 'xg-tab');
+    link.dataset.home = '1'; link.dataset.xgEntry = '1';
+    link.href = `${location.pathname}${location.search}#gallery`;
+    link.textContent = T.tab;
+    link.setAttribute('role', 'tab'); link.setAttribute('aria-selected', 'false');
+    link.style.cssText = 'display:flex;align-items:center;justify-content:center;flex:1 0 auto;min-height:53px;padding:0 18px;color:inherit;text-decoration:none;font:inherit;font-weight:700;cursor:pointer';
+    link.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault(); event.stopPropagation();
+      gallery.open(null, { homeFeed: nativeHomeTabs()?.feed || 'for-you' });
+    });
+    native.tablist.append(link);
+  }
+
   function ensureTab() {
+    if (/^\/home\/?$/.test(location.pathname)) { ensureHomeTab(); return; }
     const info = findProfileTablist();
     if (!info) return;
     const { tablist, media, screenName } = info;
-    const existing = tablist.querySelector('.xg-tab');
+    let existing = tablist.querySelector('.xg-tab');
+    if (existing?.dataset.home === '1') { existing.remove(); existing = null; }
     if (existing) {
       if (existing.dataset.screenName !== screenName) { existing.dataset.screenName = screenName; existing.href = `/${screenName}#gallery`; }
       return;
@@ -2346,6 +5330,7 @@ html.xg-lock { overflow: hidden !important; }
     const presentation = media.closest('[role="presentation"]');
     const template = presentation && tablist.contains(presentation) ? presentation : media;
     const clone = template.cloneNode(true);
+    clone.dataset.xgEntry = '1';
     const link = template === media ? clone : clone.querySelector('a[role="tab"]');
     link.classList.add('xg-tab');
     link.dataset.screenName = screenName;
@@ -2372,16 +5357,21 @@ html.xg-lock { overflow: hidden !important; }
   }
 
   function handleHashRoute() {
-    if (location.hash !== '#gallery' || gallery.isOpen) return;
+    if (!document.body || location.hash !== '#gallery' || gallery.isOpen) return;
+    if (/^\/home\/?$/.test(location.pathname)) { gallery.open(null, { pushHistory: false, homeFeed: nativeHomeTabs()?.feed || 'for-you' }); return; }
     const info = findProfileTablist();
     if (info) gallery.open(info.screenName, { pushHistory: false });
   }
 
-  const onDomChange = debounce(() => { ensureTab(); handleHashRoute(); }, 120);
-  new MutationObserver(onDomChange).observe(document.documentElement, { childList: true, subtree: true });
+  const onDomChange = debounce(() => { ViewerSession.current(); ensureTab(); handleHashRoute(); }, 120);
+  const onPageMutations = (records) => {
+    if (records.some((record) => !gallery.root?.contains(record.target))) onDomChange();
+  };
+  new MutationObserver(onPageMutations).observe(document, { childList: true, subtree: true });
   window.addEventListener('popstate', () => {
     if (gallery.isOpen && location.hash !== '#gallery') gallery.close({ fromPopState: true });
     else if (!gallery.isOpen && location.hash === '#gallery') handleHashRoute();
   });
+  HomeFeed.install();
   onDomChange();
 })();
