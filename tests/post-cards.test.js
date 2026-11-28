@@ -30,7 +30,7 @@ function node(tag = 'div', name = '', html = '') {
     hidden: false,
     scrollHeight: 600,
     clientHeight: 800,
-    classes: new Set(name.split(' ')),
+    classes: new Set((name || '').split(' ')),
     query: new Map(),
     append(...xs) {
       this.children.push(...xs);
@@ -47,6 +47,7 @@ function node(tag = 'div', name = '', html = '') {
     getBoundingClientRect() { return { top: 0, bottom: 200, left: 0, width: 300, height: 200 }; },
     play() {
       this.playCount = (this.playCount || 0) + 1;
+      this.playedAt = this.currentTime;
       return Promise.resolve();
     },
     pause() { this.paused = true; },
@@ -74,7 +75,7 @@ function node(tag = 'div', name = '', html = '') {
     },
     scrollIntoView() {},
     querySelector(k) {
-      if (!this.query.has(k)) this.query.set(k, node('button', k.slice(1)));
+      if (!this.query.has(k)) this.query.set(k, node(k === '.xg-lb-video' ? 'video' : 'button', k.slice(1)));
       return this.query.get(k);
     },
     querySelectorAll() {
@@ -84,6 +85,7 @@ function node(tag = 'div', name = '', html = '') {
       return null;
     },
   };
+  if (tag === 'video') Object.assign(n, { currentTime: 0, duration: NaN, readyState: 0 });
   n.classList = {
     add: k => n.classes.add(k),
     remove: k => n.classes.delete(k),
@@ -795,6 +797,175 @@ test('artist feed displays repost icons and attribution while liking the origina
   media.settings.source = 'media';
   media.g.addTweets([tweet]);
   assert.equal(media.g.items.length, 0);
+});
+
+test('opening a grid video resumes its position in the viewer before playback', () => {
+  const h = harness();
+  h.ctx.LightboxZoom = class { setMedia() {} reset() {} };
+  h.g.maybeLoad = () => {};
+  const tweet = h.ctx.normalizeTweet(raw('video', 'Video', null, 2));
+  tweet.media.forEach((media, i) => Object.assign(media, { kind: 'video', videoUrl: `clip-${i}.mp4` }));
+  h.g.addTweets([tweet]);
+  const [first] = h.g.items;
+  h.g.startPreview(first, first.el.querySelector('.xg-media'));
+  const gridVideo = h.g.preview.video;
+  gridVideo.currentTime = 23.5;
+  h.g.openLightbox(first);
+  const player = h.g.lb.querySelector('.xg-lb-video');
+  assert.equal(player.src, 'clip-0.mp4');
+  assert.equal(player.currentTime, 23.5);
+  assert.equal(player.playedAt, 23.5, 'resume position is set before playback begins');
+  assert.equal(player.playCount, 1);
+  assert.equal(gridVideo.paused, true);
+  assert.equal(gridVideo.removed, true);
+  h.g.stepLightbox(1);
+  assert.equal(player.src, 'clip-1.mp4');
+  assert.equal(player.currentTime, 0, 'the next video starts fresh');
+  h.g.closeLightbox();
+  h.g.preview.video.currentTime = 42;
+  h.g.openLightbox(first);
+  assert.equal(player.currentTime, 0, 'a different grid video cannot supply the resume position');
+  assert.equal(h.g.lightboxItem(), first);
+});
+
+test('profile empty-page pause explains Load more and can continue to older media', async () => {
+  const h = harness();
+  h.g.isHome = false;
+  h.g.user = { id: 'author' };
+  h.settings.source = 'originals';
+  h.settings.sort = 'recent';
+  let pages = 0;
+  h.ctx.fetchTimelinePage = async () => ({
+    tweets: ++pages <= 6 ? [] : [h.ctx.normalizeTweet(raw('older'))],
+    cursor: `page-${pages}`,
+  });
+  for (let page = 0; page < 6; page++) await h.g.loadMore();
+  assert.equal(h.g.paused, true);
+  assert.equal(h.g.ended, false);
+  assert.equal(h.g.status.dataset.state, 'more');
+  assert.ok(h.g.status.children.some(child => child.innerHTML === 'profileSparse'));
+  const more = h.g.status.children.at(-1);
+  assert.equal(more.innerHTML, 'loadMore');
+  more.events.click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.g.items.length, 1);
+  assert.equal(h.g.paused, false);
+  assert.equal(h.g.emptyPages, 0);
+  h.g.status.children = [];
+  h.g.resumePaused = true;
+  h.g.setStatus('more');
+  assert.ok(!h.g.status.children.some(child => child.innerHTML === 'profileSparse'), 'saved-position pauses have a different cause');
+});
+
+test('empty Media history offers an explicit Posts restart without carrying its cursor or scanning ahead', async () => {
+  for (const sourceChoice of ['auto', 'media']) {
+    const h = harness(), calls = [];
+    h.g.isHome = false;
+    h.g.user = { id: 'author' };
+    h.settings.source = sourceChoice;
+    h.settings.sort = 'recent';
+    for (const method of ['renderSourceButton', 'toggleSourceMenu', 'toggleMenu', 'renderSortButton'])
+      h.g[method] = () => {};
+    Object.defineProperty(h.g.status, 'innerHTML', { set() { this.children = []; this.textContent = ''; } });
+    h.ctx.fetchTimelinePage = async (sort, source, userId, cursor) => {
+      calls.push({ sort, source, cursor });
+      if (source === 'originals') return { tweets: [h.ctx.normalizeTweet(raw('posts'))], cursor: 'posts-next' };
+      return { tweets: calls.length === 1 ? [h.ctx.normalizeTweet(raw('media'))] : [], cursor: `media-${calls.length}` };
+    };
+    await h.g.loadMore();
+    h.g.sentinelVisible = true;
+    await h.g.loadMore();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(calls.length, 7, 'six empty pages stop automatic loading');
+    assert.equal(h.g.paused, true);
+    assert.equal(h.g.emptyMediaPages, 6);
+    assert.equal(h.g.items.length, 1, 'existing media remains visible until the user switches');
+    assert.equal(h.settings.source, sourceChoice, 'Media does not silently change sources');
+    assert.ok(h.g.status.children.some(child => child.innerHTML === 'mediaHistoryLimited'));
+    assert.ok(!h.g.status.children.some(child => child.innerHTML === 'profileSparse'));
+    const restart = h.g.status.children.find(child => child.innerHTML === 'restartWithPosts');
+    assert.ok(restart);
+    h.g.sentinelVisible = false;
+    restart.events.click();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(calls.at(-1), { sort: 'recent', source: 'originals', cursor: null });
+    assert.equal(calls.length, 8, 'switching loads one normal page, with no history scan');
+    assert.equal(h.g.items.length, 1);
+    assert.equal(h.g.items[0].tweet.id, 'posts');
+    assert.equal(h.g.emptyMediaPages, 0);
+    assert.equal(h.g.paused, false);
+    assert.equal(h.settings.source, 'originals');
+  }
+});
+
+test('Media history notice handles terminal empty pages but not filtered posts or a restored-position pause', async () => {
+  for (const kind of ['empty', 'filtered', 'restored']) {
+    const h = harness();
+    h.g.isHome = false;
+    h.g.user = { id: 'author' };
+    h.settings.source = 'media';
+    h.settings.sort = 'recent';
+    Object.defineProperty(h.g.status, 'innerHTML', { set() { this.children = []; this.textContent = ''; } });
+    let count = 0;
+    h.ctx.fetchTimelinePage = async () => ({
+      tweets: kind === 'filtered' ? [h.ctx.normalizeTweet(raw(`text-${++count}`, 'Text only', null, 0))] : [],
+      cursor: kind === 'filtered' ? `next-${count}` : null,
+    });
+    for (let i = 0; i < (kind === 'filtered' ? 6 : 1); i++) await h.g.loadMore();
+    if (kind === 'restored') {
+      h.g.resumePaused = true;
+      h.g.setStatus('more');
+    }
+    const notice = h.g.status.children.some(child => child.innerHTML === 'mediaHistoryLimited')
+      || h.g.status.textContent === 'mediaHistoryLimited';
+    assert.equal(notice, kind === 'empty', kind);
+    assert.equal(h.g.status.children.some(child => child.innerHTML === 'restartWithPosts'), kind === 'empty', kind);
+    if (kind === 'filtered') assert.ok(h.g.status.children.some(child => child.innerHTML === 'profileSparse'));
+  }
+});
+
+test('viewer progress follows video time and seeking and clears for photos and closing', () => {
+  const h = harness();
+  h.ctx.LightboxZoom = class { setMedia() {} reset() {} };
+  h.g.maybeLoad = () => {};
+  const tweet = h.ctx.normalizeTweet(raw('movie', 'Movie', null, 2));
+  Object.assign(tweet.media[0], { kind: 'video', videoUrl: 'movie.mp4' });
+  h.g.addTweets([tweet]);
+  h.g.openLightbox(h.g.items[0]);
+  const video = h.g.lb.querySelector('.xg-lb-video');
+  const progress = h.g.lb.querySelector('.xg-lb-progress');
+  const fill = progress.querySelector('.xg-lb-progress-fill');
+  assert.equal(progress.hidden, true, 'unknown duration has no misleading progress');
+  video.duration = 80;
+  video.readyState = 1;
+  video.currentTime = 20;
+  video.events.timeupdate();
+  assert.equal(progress.hidden, false);
+  assert.equal(fill.style.transform, 'scaleX(0.25)');
+  assert.equal(progress.attrs['aria-valuenow'], '25');
+  video.currentTime = 60;
+  video.events.seeking();
+  assert.equal(fill.style.transform, 'scaleX(0.75)');
+  h.g.stepLightbox(1);
+  assert.equal(progress.hidden, true, 'a photo hides the video indicator');
+  assert.equal(fill.style.transform, 'scaleX(0)');
+  h.g.closeLightbox();
+  video.events.timeupdate();
+  assert.equal(progress.hidden, true, 'late media events cannot revive the closed viewer bar');
+});
+
+test('opening a video does not use the playback position of its quoted video', () => {
+  const h = harness();
+  h.ctx.LightboxZoom = class { setMedia() {} reset() {} };
+  const tweet = h.ctx.normalizeTweet(raw('video'));
+  Object.assign(tweet.media[0], { kind: 'video', videoUrl: 'original.mp4' });
+  h.g.addTweets([tweet]);
+  const item = h.g.items[0];
+  const quotedMedia = { kind: 'video', videoUrl: 'quote.mp4' };
+  h.g.startPreview(item, item.el.querySelector('.quote'), quotedMedia);
+  h.g.preview.video.currentTime = 17;
+  h.g.openLightbox(item);
+  assert.equal(h.g.lb.querySelector('.xg-lb-video').currentTime, 0);
 });
 
 test('I toggles the external drawer handle, remembers preference and resizes zoom without reloading media', () => {
