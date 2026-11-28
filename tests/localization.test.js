@@ -131,7 +131,8 @@ for (const lang of ['en', 'ru']) {
     assert.match(formatDate(new Date(2020, 0, 15)), lang === 'ru' ? /янв/ : /Jan/);
     const html = commentCountMarkup({ replyCount: 1500, url: 'https://x.com/artist/status/1' });
     assert.ok(html.includes(T.comments));
-    assert.ok(html.includes(T.openComments));
+    assert.ok(html.includes(T.viewComments));
+    assert.ok(html.includes(T.commentsClickHint));
     assert.ok(html.includes(count));
     assert.equal(commentCountMarkup({ replyCount: undefined }), '');
   });

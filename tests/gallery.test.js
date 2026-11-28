@@ -1026,6 +1026,59 @@ test('profile tabs are found in either layout by the current handle and media ro
   }
 });
 
+test('profile Media refresh finds the tab bar when Videos or Photos is a dropdown without a link', () => {
+  for (const filter of ['', '?filter=photo', '?filter=live']) {
+    const replies = { getAttribute: () => '/Artist/with_replies' };
+    const reposts = { getAttribute: () => '/Artist/reposts' };
+    const mediaMenu = { getAttribute: name => name === 'aria-haspopup' ? 'menu' : null };
+    const postsMenu = { getAttribute: name => name === 'aria-haspopup' ? 'menu' : null };
+    const tablist = {
+      querySelectorAll(selector) {
+        if (selector === 'a[role="tab"][href]') return [replies, reposts];
+        if (selector === '[role="tab"]') return [postsMenu, replies, reposts, mediaMenu];
+        throw Error(`Unexpected selector: ${selector}`);
+      },
+    };
+    const unrelated = { querySelectorAll: () => [{ getAttribute: () => '/Other/media' }] };
+    const context = vm.createContext({
+      location: { pathname: '/Artist/media', search: filter },
+      document: { body: {}, querySelectorAll: () => [unrelated, tablist] },
+      gallery: { isOpen: false, open: (...args) => { context.opened = args; } },
+    });
+    vm.runInContext(
+      section('  function findProfileTablist(', '  function ensureHomeTab(') +
+      section('  function handleHashRoute(', '  // Coalesce mutations'), context,
+    );
+    const info = context.findProfileTablist();
+    assert.equal(info?.tablist, tablist, 'Replies and Reposts identify the same artist without a Media link');
+    assert.equal(info.tab, replies, 'an ordinary link supplies the Gallery tab template');
+    assert.equal(info.screenName, 'Artist');
+    context.location.hash = '#gallery';
+    context.handleHashRoute();
+    assert.equal(context.opened[0], 'Artist');
+    assert.equal(context.opened[1].pushHistory, false);
+    context.location.pathname = '/Different/media';
+    assert.equal(context.findProfileTablist(), null, 'do not attach to another artist during navigation');
+  }
+});
+
+test('profile discovery prefers the Media link and ignores gallery or unrelated routes', () => {
+  const replies = { getAttribute: () => '/Artist/with_replies' };
+  const media = { getAttribute: () => '/Artist/media' };
+  let tabs = [replies, media];
+  const tablist = { querySelectorAll: () => tabs };
+  const context = vm.createContext({
+    location: { pathname: '/Artist' },
+    document: { querySelectorAll: () => [tablist] },
+  });
+  vm.runInContext(section('  function findProfileTablist(', '  function ensureHomeTab('), context);
+  assert.equal(context.findProfileTablist()?.tab, media);
+  tabs = ['/Artist#gallery', '/Artist/status/123', '/Artist/followers', '/Other/reposts'].map(href => ({ getAttribute: () => href }));
+  assert.equal(context.findProfileTablist(), null);
+  tabs = [{ getAttribute: () => '/Artist/reposts' }];
+  assert.equal(context.findProfileTablist()?.tab, tabs[0], 'Reposts is also a usable profile link');
+});
+
 test('VERSION and UPDATED agree with @version and the newest changelog entry', () => {
   const version = source.match(/^\/\/ @version\s+(\S+)$/m)[1];
   const entry = source.match(/\n  Changelog\n\n  (\d+\.\d+\.\d+) — (\d{4}-\d{2}-\d{2})\n/);
@@ -1576,7 +1629,7 @@ test('like shortcuts require a selected card, work with Russian layout, and igno
   press('l');
   assert.equal(actions.at(-1)[0], 'notice');
 });
-test('L/D/O target the open post; C opens comments from grid or viewer and ignores repeats, typing and modifiers', () => {
+test('L/D/O target the open post; P opens a foreground tab from grid or viewer and ignores repeats, typing and modifiers', () => {
   const { g, press, actions } = keyboardHarness();
   g.selectGridItem(g.ordered[0]);
   g.lightboxIndex = 2;
@@ -1589,7 +1642,7 @@ test('L/D/O target the open post; C opens comments from grid or viewer and ignor
   press('щ', { code: 'KeyO' });
   press('d', { repeat: true });
   press('o', { repeat: true });
-  press('с', { code: 'KeyC' });
+  press('з', { code: 'KeyP' });
   assert.deepEqual(actions, [
     ['like', '3'],
     ['download', 'viewer'],
@@ -1598,7 +1651,7 @@ test('L/D/O target the open post; C opens comments from grid or viewer and ignor
   ]);
   g.lightboxIndex = -1;
   g.ordered[0].media.kind = 'text';
-  press('c');
+  press('p');
   assert.deepEqual(actions.at(-1), ['comments', 'https://x.com/test/status/1']);
   const count = actions.length;
   for (const extra of [
@@ -1611,7 +1664,7 @@ test('L/D/O target the open post; C opens comments from grid or viewer and ignor
     { target: { isContentEditable: true } },
     { target: { closest: selector => (selector.includes('[role="menu"]') ? {} : null) } },
   ])
-    press('c', { code: 'KeyC', ...extra });
+    press('p', { code: 'KeyP', ...extra });
   assert.equal(actions.length, count);
 });
 test('native button activation and player arrows stay native; held Enter on a like button is suppressed', () => {
@@ -1745,7 +1798,7 @@ test('shortcut help captures actions and Escape closes only the help panel', () 
   assert.equal(actions.length, 0);
 });
 
-test('comment links activate a new tab, respect modifiers and focus the native fallback', () => {
+test('comment links open the internal viewer; modified and middle clicks activate a new tab', () => {
   const opened = [];
   let focused = 0,
     prevented = 0;
@@ -1763,7 +1816,8 @@ test('comment links activate a new tab, respect modifiers and focus the native f
     },
   });
   vm.runInContext(section('  function openInForeground(', '  /* ═'), ctx);
-  const link = { href: 'https://x.com/author/status/original' };
+  const link = { href: 'https://x.com/author/status/original', dataset: { xgCommentId: 'original' } };
+  const internal = [];
   const click = (extra = {}) =>
     ctx.openComments({
       target: { closest: () => link },
@@ -1773,18 +1827,24 @@ test('comment links activate a new tab, respect modifiers and focus the native f
       },
       stopPropagation() {},
       ...extra,
-    });
+    }, id => internal.push(id));
   click();
+  assert.deepEqual(internal, ['original']);
+  assert.equal(opened.length, 0);
+  click({ ctrlKey: true });
   assert.equal(opened[0][0], link.href);
   assert.equal(opened[0][1].active, true);
-  assert.equal(prevented, 1);
-  click({ ctrlKey: true });
-  click({ button: 1 });
-  assert.equal(opened.length, 1);
-  assert.equal(prevented, 1);
+  click({ button: 1, type: 'auxclick' });
+  click({ metaKey: true });
+  assert.equal(opened.length, 3);
+  assert.equal(prevented, 4);
+  click({ button: 2, type: 'auxclick' });
+  click({ altKey: true });
+  click({ defaultPrevented: true });
+  assert.equal(opened.length, 3);
   ctx.GM.openInTab = null;
-  click();
-  assert.deepEqual(opened[1], [link.href, '_blank', 'noopener']);
+  click({ ctrlKey: true });
+  assert.deepEqual(opened[3], [link.href, '_blank', 'noopener']);
   assert.equal(focused, 1);
 });
 
@@ -1880,7 +1940,23 @@ test('Shift+C copies the selected post in both views and stays separate from com
     press('C', { code: 'KeyC', shiftKey: true, ...extra });
   assert.equal(copied.length, 2);
   press('c');
+  assert.deepEqual(actions, []);
+  press('p');
   assert.deepEqual(actions.at(-1), ['comments', 'https://x.com/test/status/3']);
+});
+
+test('R opens internal replies from either gallery view; active comments receive keys before the grid', () => {
+  const { g, press } = keyboardHarness();
+  const opened = [], keys = [];
+  g.openCommentsFor = tweet => opened.push(tweet.id);
+  g.selectGridItem(g.ordered[0]);
+  press('r');
+  g.lightboxIndex = 2;
+  press('к', { code: 'KeyR' });
+  assert.deepEqual(opened, ['1', '3']);
+  g.comments = { isOpen: true, onKeyDown: event => keys.push(event.key) };
+  press('p'); press('ArrowDown'); press('Escape', { target: { tagName: 'SELECT' } });
+  assert.deepEqual(keys, ['p', 'ArrowDown', 'Escape']);
 });
 
 test('help dialog places diagnostics after shortcuts and lets Tab reach both actions', () => {

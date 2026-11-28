@@ -4,7 +4,14 @@ The scripts remain the authoritative release history.
 
 ## Main script
 
+### 1.25.0 — 2026-11-28
+- Browse comments inside Gallery with a pinned original post, reply navigation, sorting and pagination.
+- View comment media, zoom photos, play videos, like replies, copy links and download attachments.
+- Use P to open the selected post or comment in an active tab, O for a background tab and R for replies.
+- Ctrl/Cmd-click or middle-click a comment button to open and switch to its X tab.
+
 ### 1.24.0 — 2026-11-28
+- Show Gallery after refreshing Media when X replaces its link with a Videos or Photos menu.
 - Restore the Gallery tab during busy page loads, late tab hydration and history navigation.
 - Keep Russian interface wording informal and conversational.
 - Show a slim video progress bar along the bottom of the viewer.

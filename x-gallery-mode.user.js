@@ -2,7 +2,7 @@
 // @name         X Gallery Mode
 // @name:ru      X Галерея
 // @namespace    imouto.x-gallery-mode
-// @version      1.24.0
+// @version      1.25.0
 // @description  Fullscreen X/Twitter gallery for profiles and For you / Following feeds: photos, videos, text and quotes, likes, zoom/pan, keyboard controls, original downloads, clipboard copying and saved artist progress.
 // @description:ru  Полноэкранная галерея профилей и лент X/Twitter: фото, видео, текст и цитаты, лайки, масштабирование, горячие клавиши, скачивание оригиналов, копирование изображений и ссылок, сохранение позиции у авторов.
 // @author       ImoutoChan, NaniDeagle
@@ -29,7 +29,14 @@
 /*
   Changelog
 
+  1.25.0 — 2026-11-28
+    • Browse comments inside Gallery with a pinned original post, reply navigation, sorting and pagination.
+    • View comment media, zoom photos, play videos, like replies, copy links and download attachments.
+    • Use P to open the selected post or comment in an active tab, O for a background tab and R for replies.
+    • Ctrl/Cmd-click or middle-click a comment button to open and switch to its X tab.
+
   1.24.0 — 2026-11-28
+    • Show Gallery after refreshing Media when X replaces its link with a Videos or Photos menu.
     • Restore the Gallery tab during busy page loads, late tab hydration and history navigation.
     • Keep Russian interface wording informal and conversational.
     • Show a slim video progress bar along the bottom of the viewer.
@@ -428,7 +435,7 @@
 
   // Shown in the About dialog. VERSION and UPDATED must match @version and the newest changelog entry;
   // tests/gallery.test.js fails when they drift apart.
-  const VERSION = '1.24.0';
+  const VERSION = '1.25.0';
   const UPDATED = '2026-11-28';
   const REPO_URL = 'https://github.com/ImoutoChan/ImoutoXGalleryMode';
   const LOGO = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz48c3ZnIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDMxLjM0IDI3LjI3Ij48ZGVmcz48c3R5bGU+LmR7ZmlsbDojZmZmO30uZXtmaWxsOiMyMzFmMjA7fTwvc3R5bGU+PC9kZWZzPjxnIGlkPSJhIi8+PGcgaWQ9ImIiPjxnIGlkPSJjIj48Zz48cGF0aCBjbGFzcz0iZSIgZD0iTTE5Ljk2LC44MmgwYy0xLjY2LC42LTMuMjMsMS42LTQuNDQsMi44NmgwYy0uOTYtMS4yMy0yLjQyLTIuMi00LjA0LTIuODRoMEM2LjA2LTEuNjYtMS43NywxLjU4LC4zNiw5LjR2LjAzYy41NiwxLjc4LDEuODQsNC4yOCw0LjE3LDZ2MGgwYzMuMTksMi4zMywxMC4zMiw4LjksMTEuMDgsMTEuODNoMGMuODEtMy4yNyw2LjcyLTcuMjgsMTEuMDctMTEuNTZoMGMyLjA0LTIsMy43My00LjA4LDQuMzYtNi4yMUMzMi44MSwyLjQ3LDI2LjAzLTEuOTEsMTkuOTYsLjgyWiIvPjxwYXRoIGNsYXNzPSJkIiBkPSJNMTkuOTcsLjgyYy0xLjY3LC42LTMuMjMsMS42LTQuNDUsMi44Ni0uOTYtMS4yMi0yLjQxLTIuMi00LjA0LTIuODNDNi4wNS0xLjY3LTEuNzcsMS41OCwuMzYsOS40YzAsLjAxLDAsLjAyLDAsLjAyLC41NywxLjc4LDEuODUsNC4yOCw0LjE4LDYuMDEsMS41OSwxLjE3LDQuMTgsMy4zOSw2LjQ2LDUuNjksMi4yNywyLjMsNC4yNSw0LjY4LDQuNjMsNi4xNCwuNC0xLjY0LDIuMDgtMy40Niw0LjItNS40LDIuMTMtMS45NSw0LjctNC4wMiw2Ljg3LTYuMTYsMi4wNi0yLjAxLDMuNzMtNC4wOCw0LjM3LTYuMkMzMi44MSwyLjQ3LDI2LjA0LTEuOTEsMTkuOTcsLjgyWm0tLjMsMS41MmMuMTMsLjEsMS45NCwxLjg3LDMuMjIsNi44NS0uNjgsMS4wOC0yLjA2LDMuMTItMi43Niw0LjE1LDEuMzUtMi40Mi0zLjktOC42Ni0zLjktOC42NiwxLTEuMDUsMi4wNy0xLjgzLDMuNDQtMi4zM1ptLTcuNzcsLjA3YzEuMjksLjUyLDIuMTgsMS4xOSwyLjk0LDIuMTgsMCwwLTQuODQsNS4xNS00Ljg5LDcuNDItLjY3LTEuMDctMS4wOS0xLjUyLTEuNzEtMi43NiwuNTEtMS43NCwxLjk3LTUuNTUsMy42Ny02Ljg0Wm0tMS45Ni0uOTJjLS4zLC4xMi0yLjMsMS4wMS01LjQsMy4zNkMxLjc0LDYuOTksMS4zMiw3LjUsMS4yNCw3Ljc5LC40MiwyLjI3LDYuMjcsMCw5Ljk0LDEuNVpNMS44NCw5LjY5Yy4wOS0uMywuNTctMS44NCwzLjQzLTQsMy4yNy0yLjUsNS41MS0zLjU3LDUuNTktMy42LTEuODEsMS4zNy0zLjAzLDQuOTMtMy41OCw2Ljc5LS40MSwxLjA1LTEuNTgsMi43Mi0yLjE0LDUuMzYtMS45My0xLjQ0LTIuODItMy4wNi0zLjMtNC41NFptMTMuMTEsMTQuOTFjLS42MS0yLjQzLTguOTUtOS41MS04Ljk1LTkuNTEsLjU4LTIuNzIsMS4zLTMuMTQsMS43MS00LjM0LDIuNjEsNC43Nyw3LjEyLDkuNjgsNy4yNCwxMy44NFptLTQuMzQtMTEuMzVjLjA1LTIuMzYsNC45Mi03Ljg0LDQuOTItNy44NCwxLjc0LDIuNzUsMi42OSw0LjAyLDMuMyw1LjI5LDIuMjcsNC43OC0xLjYyLDQuMzctMi45NywxMi43LTEuMDItMy41Ny0zLjEyLTYuMTgtNS4yNC0xMC4xNVptNS45OCwxMS4xMWMxLjUyLTcuNTcsNC4yNy05Ljk3LDYuODItMTQuMjcsMS4wMywxLjcyLDEuNCwyLjk5LDEuODgsNS4zLTMuNTcsMy41NS04LjA1LDYuMjYtOC43LDguOTdabTkuNTctOS43N2MtLjQ3LTIuMzEtMS4wOC0zLjkxLTIuMTEtNS42NC0xLjItNC42NS0zLjA0LTYuNC0zLjM3LTYuNjgsMy4zNywxLjk1LDcuNzksNC4xMyw5LjA3LDcuMTctLjUyLDEuNzYtMS45MSwzLjQ5LTMuNTksNS4xNVptMy45Ni02LjQyYy0xLjI2LTIuOTktNS40OS00LjcxLTguODItNi42NCw0LjYyLTEuOTgsOS41NCwyLjA3LDguODIsNi42NFoiLz48cGF0aCBjbGFzcz0iZCIgZD0iTTE1LjMyLDYuMjRjMCwxLjM3LS44NywyLjY1LTEuMDYsMy4wMS0zLjIyLDQuNDgtLjYsNy4xMiwxLjA1LDExLjE5LDUuMDctOC44MSwyLjMxLTYuNTQsMC0xNC4yWm0uMDgsNy40OWMtLjQ4LC45Mi0uNjksMi4xNi0uNjYsMy4zNy0uOTMtMS45My0xLjczLTMuNTEtLjA1LTUuODgsLjEzLS4yNCwuNjktMS4wNywuNjktMS45NiwxLjM5LDQuNjEsMi45OCwzLjc3LC41OCw4LjE3LC4xMS0xLjM1LS4wOC0yLjc2LS41Ni0zLjdaIi8+PC9nPjwvZz48L2c+PC9zdmc+';
@@ -440,6 +447,15 @@
   const LANG = (document.documentElement?.lang || (document.cookie.match(/(?:^|;\s*)lang=([a-z]{2})/i) || [])[1] || navigator.language || 'en').slice(0, 2).toLowerCase();
   const STRINGS = {
     en: {
+      viewComments: 'View comments', commentsClickHint: 'View comments (R) · Ctrl/Cmd-click or middle-click: open and switch to X',
+      openPostForeground: 'Open post and switch to tab', commentSort: 'Sort comments', commentRelevant: 'Most relevant',
+      commentNavigation: '↑ / ↓ or K / J: select · Enter / R: replies · P: open and switch · O: background tab · Esc: back',
+      commentRepliesTo: 'Replies to', commentMoreReplies: 'Load more replies in thread',
+      commentSomeUnavailable: 'Some posts are unavailable.', commentsEmpty: 'No replies to show.',
+      commentsUnavailable: 'Could not read this conversation. Open the post in X or try again.',
+      commentWait: 'X limited these requests. Retry available in', commentRefresh: 'Refresh comments',
+      commentRateLimited: 'X limited these requests. You can retry now.', commentSparse: 'This page added no new replies. Choose Load more to continue.',
+      mediaUnavailable: 'Could not load this media. Open the post in X to view it.',
       copyDiagnostics: 'Copy diagnostics', diagnosticsHint: 'Copy technical loading diagnostics. Account details, post content, URLs and credentials are excluded.',
       diagnosticsCopied: 'Diagnostics copied', diagnosticsDownloaded: 'Diagnostics downloaded',
       homePayloadUnsupported: 'X returned a feed response this version cannot read. Open ? → Copy diagnostics and send the report.',
@@ -488,7 +504,7 @@
       page: 'Page', progressHint: 'Your position is saved automatically for this artist across tabs and sessions.',
       startOver: 'Start from beginning', startOverHint: 'Clear this artist’s saved position and load the first page.',
       resumed: 'Resumed saved page', progressFailed: 'Could not save your reading position.',
-      likes: 'Likes', comments: 'Comments', openComments: 'Open comments in a new tab', reposts: 'Reposts', views: 'Views', loginRequired: 'Log in to X to use Gallery mode.',
+      likes: 'Likes', comments: 'Comments', reposts: 'Reposts', views: 'Views', loginRequired: 'Log in to X to use Gallery mode.',
       noReposts: 'Profile media sources show the author’s own posts; Feed also includes reposts.',
       layoutMasonry: 'Masonry', layoutRows: 'Aligned rows', groupByMonth: 'Group by month',
       apiStatus: 'Last API response', apiWaiting: 'No responses yet', apiReceived: 'Received',
@@ -507,6 +523,15 @@
       version: 'Version', updated: 'Updated', github: 'GitHub repository', issues: 'Report an issue',
     },
     ru: {
+      viewComments: 'Посмотреть комментарии', commentsClickHint: 'Посмотреть комментарии (R) · Ctrl/Cmd или средняя кнопка мыши: открыть X и перейти во вкладку',
+      openPostForeground: 'Открыть пост и перейти во вкладку', commentSort: 'Сортировка комментариев', commentRelevant: 'Самые интересные',
+      commentNavigation: '↑ / ↓ или K / J: выбор · Enter / R: ответы · P: открыть и перейти · O: фоновая вкладка · Esc: назад',
+      commentRepliesTo: 'Ответы на пост', commentMoreReplies: 'Загрузить ещё ответы в ветке',
+      commentSomeUnavailable: 'Некоторые посты недоступны.', commentsEmpty: 'Пока нет ответов.',
+      commentsUnavailable: 'Не удалось загрузить обсуждение. Открой пост в X или попробуй ещё раз.',
+      commentWait: 'X ограничил запросы. Можно повторить через', commentRefresh: 'Обновить комментарии',
+      commentRateLimited: 'X ограничил запросы. Теперь можно повторить.', commentSparse: 'На этой странице нет новых ответов. Нажми «Загрузить ещё», чтобы продолжить.',
+      mediaUnavailable: 'Не удалось загрузить медиа. Открой пост в X, чтобы посмотреть его.',
       copyDiagnostics: 'Скопировать диагностику', diagnosticsHint: 'Скопировать техническую диагностику загрузки. Данные аккаунтов, содержимое постов, ссылки и данные входа исключены.',
       diagnosticsCopied: 'Диагностика скопирована', diagnosticsDownloaded: 'Диагностика скачана',
       homePayloadUnsupported: 'X вернул ленту в неподдерживаемом формате. Открой ? → Скопировать диагностику и отправь отчёт.',
@@ -555,7 +580,7 @@
       page: 'Страница', progressHint: 'Позиция для этого автора сохраняется между вкладками и сессиями.',
       startOver: 'С начала', startOverHint: 'Сбросить позицию для этого автора и загрузить первую страницу.',
       resumed: 'Сохранённая страница восстановлена', progressFailed: 'Не удалось сохранить позицию просмотра.',
-      likes: 'Лайки', comments: 'Комментарии', openComments: 'Открыть комментарии в новой вкладке', reposts: 'Репосты', views: 'Просмотры', loginRequired: 'Войди в X, чтобы использовать галерею.',
+      likes: 'Лайки', comments: 'Комментарии', reposts: 'Репосты', views: 'Просмотры', loginRequired: 'Войди в X, чтобы использовать галерею.',
       noReposts: 'Медиа-источники профиля показывают посты автора; источник «Лента» включает и репосты.',
       layoutMasonry: 'Плитка', layoutRows: 'Ровные ряды', groupByMonth: 'По месяцам',
       apiStatus: 'Последний ответ API', apiWaiting: 'Ответов пока нет', apiReceived: 'Получен',
@@ -711,7 +736,7 @@
   function commentCountMarkup(tweet) {
     if (!Number.isFinite(tweet.replyCount) || tweet.replyCount < 0) return '';
     const label = escapeHtml(`${T.comments}: ${tweet.replyCount}`);
-    return `<a class="xg-comments" href="${escapeHtml(postLink(tweet.url))}" target="_blank" rel="noopener noreferrer" title="${label} · ${escapeHtml(T.openComments)} (C)" aria-label="${label} · ${escapeHtml(T.openComments)}" aria-keyshortcuts="C">${ICONS.comment}<span>${formatCount(tweet.replyCount)}</span></a>`;
+    return `<a class="xg-comments" data-xg-comment-id="${escapeHtml(tweet.id)}" href="${escapeHtml(postLink(tweet.url))}" target="_blank" rel="noopener noreferrer" title="${label} · ${escapeHtml(T.commentsClickHint)}" aria-label="${label} · ${escapeHtml(T.viewComments)}" aria-keyshortcuts="R">${ICONS.comment}<span>${formatCount(tweet.replyCount)}</span></a>`;
   }
 
   const dateLocale = LANG === 'ru' ? 'ru' : 'en';
@@ -863,6 +888,7 @@
     FavoriteTweet: 'gWHQmsY1Atd_XuOoMR2v5A',
     likeButtonControlUnfavoriteMutation: 'jd_5MSDRzKH4MJ3c4BmrqQ',
     TweetResultByRestId: 'hFiWoIcIn2olYvlMWM62Bg',
+    TweetDetail: '01_HYhKlYld-p7abawwlww',
   };
   const XWEB_READ_PROVIDERS = [
     'xclientsfeaturesappviewerisloggedinrelayprovider', 'replydownvoteenabledrelayprovider',
@@ -1003,10 +1029,11 @@
     },
   };
 
-  async function gql(operation, variables, features, fieldToggles, { retried = false, method = 'GET', strict = false, timeoutMs = 0, xweb = false, viewerSession = ViewerSession.current() } = {}) {
+  async function gql(operation, variables, features, fieldToggles, { retried = false, method = 'GET', strict = false, timeoutMs = 0, signal, xweb = false, viewerSession = ViewerSession.current() } = {}) {
     const modern = xweb ? await XWebApi.get() : null;
     const ids = modern ? modern.ids : await QueryIds.get();
-    if (modern && operation === 'TweetResultByRestId') variables = { ...variables, ...modern.providers };
+    if (modern && ['TweetResultByRestId', 'TweetDetail'].includes(operation)) variables = { ...variables, ...modern.providers,
+      ...(operation === 'TweetDetail' ? { __relay_internal__pv__timelineuserbioautotranslationrelayprovider: false } : {}) };
     if (!ids[operation]) throw new ApiError(T.likeApiMissing);
     const params = new URLSearchParams({ variables: JSON.stringify(variables) });
     if (!modern || features) params.set('features', JSON.stringify(features || {}));
@@ -1014,11 +1041,12 @@
     const base = modern ? 'https://api.x.com/graphql' : `${location.origin}/i/api/graphql`;
     const url = `${base}/${ids[operation]}/${operation}${method === 'GET' ? `?${params}` : ''}`;
     const transaction = modern ? await XWebApi.transaction(url, method, modern) : null;
+    signal?.throwIfAborted();
     if (viewerSession !== ViewerSession.current()) throw new ApiError(T.requestCancelled);
     const res = await fetch(url, {
       credentials: 'include', mode: 'cors', method,
       ...(method === 'POST' ? { body: JSON.stringify({ variables, queryId: ids[operation], ...(features ? { features } : {}) }) } : {}),
-      ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
+      ...(signal || timeoutMs ? { signal: timeoutMs ? (signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs)) : signal } : {}),
       headers: {
         ...(modern || method === 'POST' ? { 'content-type': 'application/json' } : {}),
         ...(transaction ? { 'x-client-transaction-id': transaction } : {}),
@@ -1036,7 +1064,7 @@
     if (method === 'GET' && (res.status === 404 || res.status === 400) && !retried) {
       // Most likely a stale persisted-query id: re-read the bundle and retry once.
       if (modern) XWebApi.invalidate(); else QueryIds.invalidate();
-      return gql(operation, variables, features, fieldToggles, { retried: true, method, strict, timeoutMs, xweb, viewerSession });
+      return gql(operation, variables, features, fieldToggles, { retried: true, method, strict, timeoutMs, signal, xweb, viewerSession });
     }
     if (method === 'POST' && (res.status === 400 || res.status === 404)) {
       if (modern) XWebApi.invalidate(); else QueryIds.invalidate();
@@ -1891,6 +1919,67 @@
     },
   };
 
+  function parseConversation(json, postId) {
+    if (json?.errors?.length) throw new ApiError(json.errors.map(error => error.message).join('; ') || T.commentsUnavailable, { external: true });
+    const timeline = json?.data?.threaded_conversation_with_injections_v2;
+    if (!Array.isArray(timeline?.instructions) && !Array.isArray(timeline?.entries)) throw new ApiError(T.commentsUnavailable);
+    const posts = new Map(), continuations = [], seenCursors = new Set();
+    let cursor = null, cursorStopsOnEmpty = false, unavailable = 0;
+    const add = result => {
+      const tweet = normalizeTweet(result?.__typename === 'TweetPreviewDisplay' ? result.tweet : result);
+      if (tweet?.id) { posts.set(tweet.id, tweet); return tweet.id; }
+      if (result) unavailable++;
+      return null;
+    };
+    const readCursor = (content, afterId, inModule) => {
+      const c = content?.operation?.cursor || content;
+      const kind = String(c?.cursorType || c?.cursor_type || '').toLowerCase();
+      if (!kind) return false;
+      const stopOnEmpty = c.stop_on_empty_response === true || c.stopOnEmptyResponse === true;
+      if (kind === 'bottom' && !inModule) { cursor = c.value || null; cursorStopsOnEmpty = stopOnEmpty; }
+      else if (c.value && /^(bottom|showmore|showmorethreads|gap)$/.test(kind) && !seenCursors.has(c.value)) {
+        seenCursors.add(c.value); continuations.push({ cursor: c.value, kind, afterId: afterId || null, stopOnEmpty });
+      }
+      return true;
+    };
+    const visit = (entry, afterId = null, inModule = false) => {
+      const content = entry?.content || entry;
+      if (!content || content.promotedMetadata || content.promoted_metadata || /^promoted-/.test(entry?.entryId || '')) return afterId;
+      if (readCursor(content, afterId, inModule)) return afterId;
+      const body = content.itemContent || content.item?.itemContent || content.item?.content || content.content || content;
+      if (body.promotedMetadata || body.promoted_metadata) return afterId;
+      if (readCursor(body, afterId, inModule)) return afterId;
+      const result = body.tweet_results?.result || body.post?.tweet_results?.result;
+      if (result) afterId = add(result) || afterId;
+      else if (/tombstone/i.test(body.__typename || body.itemType || '')) unavailable++;
+      for (const child of content.items || content.timelineModule?.items || content.timeline_module?.items || []) afterId = visit(child.item || child, afterId, true);
+      return afterId;
+    };
+    const focalResult = json.data.tweet_result_by_rest_id?.result;
+    if (focalResult) add(focalResult);
+    for (const entry of timeline.entries || []) visit(entry);
+    for (const instruction of timeline.instructions || []) {
+      for (const entry of instruction.entries || instruction.addEntries?.entries || instruction.add_entries?.entries || []) visit(entry);
+      const replacement = instruction.entry || instruction.replaceEntry?.entry || instruction.pinEntry?.entry || instruction.replace_entry?.entry;
+      if (replacement) visit(replacement);
+      let afterId = null;
+      for (const child of instruction.moduleItems || instruction.module_items || instruction.addToModule?.moduleItems || instruction.add_to_module?.module_items || []) afterId = visit(child.item || child, afterId, true);
+      if (instruction.conversation_thread) visit(instruction.conversation_thread);
+    }
+    const focal = posts.get(postId) || null, ancestors = [], ancestorIds = new Set([postId]);
+    let parentId = focal?.replyToId;
+    while (parentId && posts.has(parentId) && !ancestorIds.has(parentId)) {
+      ancestorIds.add(parentId); const parent = posts.get(parentId); ancestors.unshift(parent); parentId = parent.replyToId;
+    }
+    return { focal, ancestors, tweets: [...posts.values()].filter(tweet => !ancestorIds.has(tweet.id)), cursor, cursorStopsOnEmpty, continuations, unavailable };
+  }
+
+  async function fetchConversationPage(postId, cursor = null, rankingMode = 'Relevance', { signal, viewerSession = ViewerSession.current() } = {}) {
+    const json = await gql('TweetDetail', { focalTweetId: postId, cursor, rankingMode, referrer: 'tweet', withFocalTweet: !cursor },
+      null, null, { xweb: true, strict: true, timeoutMs: 20_000, signal, viewerSession });
+    return parseConversation(json, postId);
+  }
+
   // Splits a pbs.twimg.com URL (photo or video poster) into base + extension so size variants can be requested.
   function parseMediaUrl(url) {
     const m = String(url).match(/^(https:\/\/pbs\.twimg\.com\/[^?#]+?)(?:\.(\w+))?(?:[?#].*)?$/);
@@ -1978,6 +2067,7 @@
       // (verified 2026-09 on a media timeline: the two mark exactly the same posts).
       isReply: Boolean(legacy.in_reply_to_status_id_str) || Boolean(legacy.conversation_id_str && legacy.conversation_id_str !== id),
       replyToUserId: legacy.in_reply_to_user_id_str || null,
+      replyToId: tr.reply_to_results?.rest_id || legacy.in_reply_to_status_id_str || null,
       createdAt: new Date(details.created_at_ms ?? legacy.created_at),
       favs: tr.counts?.favorite_count ?? legacy.favorite_count ?? 0,
       replyCount: Number.isFinite(replyCount) && replyCount >= 0 ? replyCount : null,
@@ -2717,11 +2807,388 @@
     window.open(url, '_blank', 'noopener')?.focus?.();
   }
 
-  function openComments(event) {
+  function openComments(event, onOpen) {
     const link = event.target.closest?.('a.xg-comments');
-    if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (!link || event.defaultPrevented || event.altKey || ![0, 1].includes(event.button)) return;
+    if (event.type === 'auxclick' && event.button !== 1) return;
     event.preventDefault(); event.stopPropagation();
-    openInForeground(link.href);
+    if (event.button === 1 || event.ctrlKey || event.metaKey || event.shiftKey) openInForeground(link.href);
+    else onOpen?.(link.dataset.xgCommentId);
+  }
+
+  class CommentsViewer {
+    constructor(owner, tweet) {
+      this.owner = owner;
+      this.rootTweet = tweet;
+      this.viewerSession = owner.viewerSession;
+      this.history = [];
+      this.request = 0;
+      this.isOpen = false;
+      this.state = this.newState(tweet);
+    }
+
+    newState(focal, rankingMode = 'Relevance') {
+      return { focal, rankingMode, posts: [], cursor: null, continuations: [], consumed: new Set(),
+        selected: -1, scrollTop: 0, ended: false, loading: false, loaded: false, autoPaused: false, error: null, unavailable: 0 };
+    }
+
+    valid() {
+      return this.isOpen && this.owner.isOpen && this.owner.checkViewer()
+        && this.viewerSession === this.owner.viewerSession && this.viewerSession === ViewerSession.current();
+    }
+
+    cancel() {
+      this.request++;
+      this.controller?.abort();
+      this.controller = null;
+      this.state.loading = false;
+      clearTimeout(this.retryTimer);
+    }
+
+    navigate(tweet, push = true) {
+      if (!tweet || !this.valid()) return;
+      this.state.scrollTop = this.list?.scrollTop || 0;
+      this.cancel(); this.closeMedia(); this.pauseMedia();
+      if (push) this.history.push(this.state);
+      this.state = this.newState(tweet, this.state.rankingMode);
+      this.render();
+      void this.load();
+    }
+
+    back() {
+      if (this.media) { this.closeMedia(); return; }
+      if (!this.history.length) { this.close(); return; }
+      this.cancel(); this.pauseMedia();
+      this.state = this.history.pop();
+      this.render();
+      this.select(this.state.selected, { focus: true, scroll: false });
+    }
+
+    async load(continuation = null) {
+      const state = this.state;
+      if (!this.valid() || state.loading || (!continuation && state.ended)) return;
+      if (state.error?.retryAt > Date.now()) { this.renderStatus(); return; }
+      const cursor = continuation?.cursor || state.cursor;
+      this.controller = new AbortController();
+      const request = ++this.request;
+      state.loading = true; state.error = null;
+      this.renderStatus();
+      try {
+        const page = await fetchConversationPage(state.focal.id, cursor, state.rankingMode,
+          { signal: this.controller.signal, viewerSession: this.viewerSession });
+        if (!this.valid() || request !== this.request || state !== this.state) return;
+        if (page.focal) {
+          state.focal = page.focal;
+          if (page.focal.id === this.rootTweet.id) { this.rootTweet = page.focal; this.renderRoot(); }
+        }
+        const selectedId = state.posts[state.selected]?.id;
+        const known = new Set(state.posts.map(post => post.id));
+        const added = page.tweets.filter(post => !known.has(post.id) && (known.add(post.id), true));
+        const after = continuation?.afterId ? state.posts.findIndex(post => post.id === continuation.afterId) : -1;
+        state.posts.splice(after >= 0 ? after + 1 : state.posts.length, 0, ...added);
+        if (cursor) state.consumed.add(cursor);
+        const stopOnEmpty = !page.tweets.length && (continuation ? continuation.stopOnEmpty : state.cursorStopsOnEmpty);
+        const next = !stopOnEmpty && page.cursor && !state.consumed.has(page.cursor) ? page.cursor : null;
+        state.continuations = state.continuations.filter(item => item.cursor !== cursor);
+        const extra = [...page.continuations];
+        if (continuation) {
+          if (next && next !== state.cursor) extra.push({ cursor: next, kind: 'showmore', afterId: added.at(-1)?.id || continuation.afterId, stopOnEmpty: page.cursorStopsOnEmpty });
+        } else { state.cursor = next; state.cursorStopsOnEmpty = page.cursorStopsOnEmpty; state.ended = !next; }
+        for (const item of extra) if (!state.consumed.has(item.cursor) && item.cursor !== state.cursor
+          && !state.continuations.some(other => other.cursor === item.cursor)) state.continuations.push(item);
+        state.unavailable += page.unavailable;
+        state.autoPaused = !added.length;
+        state.selected = selectedId ? state.posts.findIndex(post => post.id === selectedId) : state.posts.length ? 0 : -1;
+        state.loading = false; state.loaded = true;
+        this.render();
+      } catch (error) {
+        if (!this.valid() || request !== this.request || state !== this.state) return;
+        state.loading = false;
+        state.error = error;
+        state.failedContinuation = continuation;
+        this.renderStatus();
+      }
+    }
+
+    button(label, icon, action, className = 'xg-pill') {
+      const button = el('button', className, `${icon || ''}<span>${escapeHtml(label)}</span>`);
+      button.type = 'button'; button.title = label; button.setAttribute('aria-label', label);
+      button.addEventListener('click', action);
+      return button;
+    }
+
+    open() {
+      this.isOpen = true;
+      this.previousFocus = document.activeElement;
+      this.owner.stopPreview();
+      for (const video of this.owner.root.querySelectorAll('video')) video.pause();
+      const root = this.root = el('section', 'xg-comments-viewer');
+      root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', T.comments);
+      root.tabIndex = -1;
+      const header = el('header', 'xg-comments-header'), toolbar = el('div', 'xg-comments-toolbar');
+      this.backButton = this.button(T.back, ICONS.chevronLeft, () => this.back());
+      const close = this.button(T.close, ICONS.close, () => this.close());
+      this.heading = el('strong');
+      this.sort = el('select', 'xg-comments-sort'); this.sort.setAttribute('aria-label', T.commentSort);
+      for (const [value, label] of [['Relevance', T.commentRelevant], ['Recency', T.recent], ['Likes', T.popular]]) {
+        const option = el('option'); option.value = value; option.textContent = label; this.sort.append(option);
+      }
+      this.sort.addEventListener('change', () => { this.state.rankingMode = this.sort.value; this.navigate(this.state.focal, false); });
+      toolbar.append(this.backButton, this.heading, this.sort,
+        this.button(T.commentRefresh, null, () => this.navigate(this.state.focal, false)), close);
+      this.preview = el('div', 'xg-comments-preview');
+      this.threadTitle = el('div', 'xg-comments-thread-title');
+      header.append(toolbar, this.preview, this.threadTitle);
+      this.body = el('div', 'xg-comments-body');
+      this.list = el('div', 'xg-comments-list'); this.list.tabIndex = -1;
+      this.list.setAttribute('aria-label', T.comments);
+      this.rows = el('div', 'xg-comments-rows');
+      this.status = el('div', 'xg-status'); this.status.setAttribute('role', 'status');
+      this.list.append(this.rows, this.status); this.body.append(this.list); root.append(header, this.body);
+      this.list.addEventListener('scroll', () => {
+        this.state.scrollTop = this.list.scrollTop;
+        if (this.state.loaded && !this.state.error && !this.state.autoPaused && !this.media
+          && this.list.scrollHeight - this.list.scrollTop - this.list.clientHeight < 250) void this.load();
+      }, { passive: true });
+      root.addEventListener('click', togglePostExpansion);
+      const comments = event => openComments(event, id => { const post = this.lookup(id); if (post) this.navigate(post); });
+      root.addEventListener('click', comments); root.addEventListener('auxclick', comments);
+      this.inertNodes = [...this.owner.root.children].map(node => [node, node.inert]);
+      for (const [node] of this.inertNodes) node.inert = true;
+      this.owner.root.append(root);
+      this.renderRoot(); this.render(); root.focus();
+      void this.load();
+    }
+
+    lookup(id) {
+      return [this.rootTweet, this.state.focal, ...this.state.posts].find(post => post.id === id);
+    }
+
+    renderRoot() {
+      if (!this.preview) return;
+      this.preview.replaceChildren(this.postCard(this.rootTweet, true));
+    }
+
+    postCard(tweet, preview = false) {
+      const card = el('article', preview ? 'xg-comment-original' : 'xg-comment');
+      card.dataset.commentId = tweet.id;
+      if (!preview) {
+        card.tabIndex = -1;
+        card.addEventListener('click', () => this.select(this.state.posts.findIndex(post => post.id === tweet.id)), true);
+        card.addEventListener('focusin', () => this.select(this.state.posts.findIndex(post => post.id === tweet.id)));
+      }
+      card.innerHTML = postMarkup(tweet, { collapse: false });
+      for (const link of card.querySelectorAll('[data-xg-quote-depth]')) link.addEventListener('click', event => {
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+        let quoted = tweet;
+        for (let depth = 0; depth < Number(link.dataset.xgQuoteDepth); depth++) quoted = quoted?.quote;
+        const index = Number(link.dataset.xgQuoteIndex);
+        if (quoted?.media?.[index]) { event.preventDefault(); this.openMedia(quoted, index); }
+      });
+      const attachments = el('div', 'xg-comment-attachments');
+      for (const [index, media] of (tweet.media || []).entries()) {
+        const button = el('button', 'xg-comment-thumbnail'); button.type = 'button';
+        button.setAttribute('aria-label', `${media.kind === 'photo' ? T.photos : T.videos} ${index + 1}`);
+        const img = el('img'); img.src = mediaUrl(media, 'small'); img.alt = ''; img.loading = 'lazy';
+        button.append(img);
+        if (media.kind !== 'photo') button.append(el('span', 'xg-comment-play', ICONS.play));
+        button.addEventListener('click', () => this.openMedia(tweet, index));
+        attachments.append(button);
+      }
+      if (attachments.children.length) card.append(attachments);
+      const actions = el('div', 'xg-comment-actions');
+      actions.append(createLikeButton(tweet));
+      const replies = el('a', 'xg-comments', `${ICONS.comment}<span>${Number.isFinite(tweet.replyCount) ? formatCount(tweet.replyCount) : escapeHtml(T.comments)}</span>`);
+      replies.href = postLink(tweet.url); replies.dataset.xgCommentId = tweet.id;
+      replies.title = T.commentsClickHint; replies.setAttribute('aria-label', T.viewComments);
+      replies.target = '_blank'; replies.rel = 'noopener noreferrer';
+      actions.append(replies, this.button(T.openPostForeground, ICONS.external, () => openInForeground(tweet.url)),
+        this.button(T.copyPostUrl, ICONS.link, () => this.owner.copyPostUrl({ tweet })));
+      if (preview) actions.append(this.button(T.showMore, null, event => {
+        const expanded = this.preview.classList.toggle('xg-comments-preview-expanded');
+        event.currentTarget.querySelector('span').textContent = expanded ? T.showLess : T.showMore;
+        event.currentTarget.setAttribute('aria-expanded', String(expanded));
+      }));
+      card.append(actions);
+      if (preview && attachments.children.length) card.prepend(attachments);
+      return card;
+    }
+
+    render() {
+      if (!this.root) return;
+      const state = this.state, changed = this.renderedState !== state;
+      this.heading.textContent = `${T.comments} · ${state.posts.length}`;
+      this.sort.value = state.rankingMode;
+      this.backButton.disabled = !this.history.length && !this.media;
+      this.threadTitle.textContent = state.focal.id === this.rootTweet.id ? T.commentNavigation
+        : `${T.commentRepliesTo} @${state.focal.screenName || ''} · ${state.focal.text || ''}`;
+      this.threadTitle.title = this.threadTitle.textContent;
+      if (changed) { this.pauseMedia(); this.rows.replaceChildren(); this.rowNodes = new Map(); this.renderedState = state; }
+      let before = this.rows.firstChild;
+      for (const tweet of state.posts) {
+        let row = this.rowNodes.get(tweet.id);
+        if (!row) { row = this.postCard(tweet); this.rowNodes.set(tweet.id, row); }
+        row.classList.toggle('xg-comment-nested', Boolean(tweet.replyToId && tweet.replyToId !== state.focal.id));
+        if (row !== before) this.rows.insertBefore(row, before);
+        before = row.nextSibling;
+      }
+      this.select(state.selected);
+      this.renderStatus();
+      if (changed) this.list.scrollTop = state.scrollTop;
+    }
+
+    renderStatus() {
+      if (!this.status) return;
+      const state = this.state, status = this.status;
+      clearTimeout(this.retryTimer); status.replaceChildren(); status.dataset.state = 'more';
+      if (state.loading) { status.append(el('div', 'xg-spinner'), el('span', null, T.loading)); return; }
+      if (state.error) {
+        if (state.error.retryAt > Date.now()) {
+          const seconds = Math.ceil((state.error.retryAt - Date.now()) / 1000);
+          status.append(el('span', null, `${escapeHtml(T.commentWait)} ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`));
+          this.retryTimer = setTimeout(() => { if (this.valid()) this.renderStatus(); }, 1000);
+        } else status.append(el('span', null, escapeHtml(state.error.status === 429 ? T.commentRateLimited : userErrorMessage(state.error))), this.button(T.retry, null, () => this.load(state.failedContinuation)));
+        return;
+      }
+      if (state.unavailable) status.append(el('span', null, T.commentSomeUnavailable));
+      if (state.loaded && !state.posts.length) status.append(el('span', null, T.commentsEmpty));
+      if (state.autoPaused && !state.ended) status.append(el('span', null, T.commentSparse));
+      for (const continuation of state.continuations) status.append(this.button(T.commentMoreReplies, ICONS.comment, () => this.load(continuation)));
+      if (!state.ended) status.append(this.button(T.loadMore, null, () => this.load()));
+      else if (state.posts.length && !state.continuations.length) status.append(el('span', null, T.end));
+    }
+
+    select(index, { focus = false, scroll = false } = {}) {
+      if (index < 0 || !this.state.posts.length) return;
+      index = clamp(index, 0, this.state.posts.length - 1);
+      this.state.selected = index;
+      for (const [id, row] of this.rowNodes || []) {
+        const selected = id === this.state.posts[index].id;
+        row.classList.toggle('xg-comment-selected', selected); row.tabIndex = selected ? 0 : -1;
+      }
+      const row = this.rowNodes?.get(this.state.posts[index].id);
+      if (focus) row?.focus({ preventScroll: true });
+      if (scroll) row?.scrollIntoView({ block: 'nearest' });
+    }
+
+    selectedTweet() { return this.media?.tweet || this.state.posts[this.state.selected] || this.state.focal; }
+
+    onKeyDown(event) {
+      const consume = () => { event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation?.(); };
+      const key = /^Key[A-Z]$/.test(event.code || '') ? event.code.slice(3).toLowerCase() : event.key.toLowerCase();
+      const item = { tweet: this.selectedTweet(), media: this.media?.tweet.media[this.media.index] || this.selectedTweet()?.media?.[0] };
+      if (event.key === 'Escape') { consume(); this.back(); return; }
+      if (event.key === 'Tab') {
+        const elements = [...this.root.querySelectorAll('button, a[href], select, [tabindex="0"], video[controls]')]
+          .filter(node => !node.disabled && !node.closest('[inert]') && node.getClientRects().length);
+        const index = elements.indexOf(document.activeElement);
+        if (index < 0 || (event.shiftKey ? index === 0 : index === elements.length - 1)) { consume(); elements[event.shiftKey ? elements.length - 1 : 0]?.focus(); }
+        return;
+      }
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName || '') || event.target?.isContentEditable || event.target?.closest?.('[role="textbox"]');
+      if (typing) return;
+      if ((event.ctrlKey || event.metaKey) && key === 'c' && !event.altKey && !event.shiftKey && !window.getSelection()?.toString()) {
+        if (item.media?.kind === 'photo') { consume(); if (!event.repeat) this.owner.copySelectedPhoto(item); }
+        return;
+      }
+      if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+        const video = this.media?.video;
+        if (video && !video.hidden && Number.isFinite(video.duration)) { consume(); video.currentTime = clamp(video.currentTime + (event.key === 'ArrowLeft' ? -10 : 10), 0, video.duration); }
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if ((event.key === 'Enter' || event.key === ' ') && event.target?.closest?.('button, a, [role="button"]')) {
+        if (event.repeat && event.target.closest('.xg-like-button')) consume();
+        return;
+      }
+      if (event.target?.tagName === 'VIDEO' && /^(Arrow|Home|End| )/.test(event.key)) { event.stopPropagation(); return; }
+      if (event.key === '?') { consume(); if (!event.repeat) this.owner.openShortcutHelp(); return; }
+      if (this.media && ['+', '=', '-', '0'].includes(event.key)) {
+        consume(); if (event.key === '0') this.media.zoom.reset(); else this.media.zoom.zoomTo(this.media.zoom.scale * (event.key === '-' ? 1 / 1.4 : 1.4)); return;
+      }
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || ['j', 'k'].includes(key)) {
+        consume();
+        const previous = ['ArrowUp', 'ArrowLeft'].includes(event.key) || key === 'k';
+        if (this.media) this.showMedia(event.key === 'Home' ? 0 : event.key === 'End' ? this.media.tweet.media.length - 1 : this.media.index + (previous ? -1 : 1));
+        else this.select(event.key === 'Home' ? 0 : event.key === 'End' ? this.state.posts.length - 1 : this.state.selected + (previous ? -1 : 1), { focus: true, scroll: true });
+        return;
+      }
+      if (event.key === 'Enter' || ['p', 'o', 'l', 'd', 'r'].includes(key) || (key === 'c' && event.shiftKey)) {
+        consume(); if (event.repeat) return;
+        if (key === 'p') openInForeground(item.tweet.url);
+        else if (key === 'o') openInBackground(item.tweet.url);
+        else if (key === 'l') void PostLikes.toggle(PostLikes.get(item.tweet));
+        else if (key === 'c') void this.owner.copyPostUrl(item);
+        else if (key === 'd' && item.media) void downloadItem(item);
+        else if (event.key === 'Enter' || key === 'r') this.navigate(item.tweet);
+      }
+    }
+
+    openMedia(tweet, index) {
+      if (!tweet.media?.length || !this.valid()) return;
+      this.closeMedia(); this.pauseMedia();
+      const root = el('section', 'xg-lb xg-comment-media'); root.tabIndex = -1;
+      root.setAttribute('aria-label', T.photos);
+      root.innerHTML = `<div class="xg-lb-top"><button class="xg-round xg-comment-media-close" aria-label="${T.close}">${ICONS.close}</button><span class="xg-lb-counter"></span><div class="xg-zoom-controls"><button class="xg-round xg-zoom-out" aria-label="${T.zoomOut}">${ICONS.minus}</button><button class="xg-zoom-fit" aria-label="${T.zoomFit}">100%</button><button class="xg-round xg-zoom-in" aria-label="${T.zoomIn}">${ICONS.plus}</button></div></div>
+        <div class="xg-lb-stage"><button class="xg-lb-nav xg-lb-prev" aria-label="${T.prev}">${ICONS.chevronLeft}</button><div class="xg-lb-viewport"><img class="xg-lb-img" alt=""><video class="xg-lb-video" playsinline controls hidden></video></div><button class="xg-lb-nav xg-lb-next" aria-label="${T.next}">${ICONS.chevronRight}</button></div><div class="xg-comment-media-actions"></div>`;
+      this.media = { root, tweet, index, video: root.querySelector('video'), image: root.querySelector('img') };
+      this.media.zoom = new LightboxZoom(root, () => {});
+      root.querySelector('.xg-comment-media-close').addEventListener('click', () => this.closeMedia());
+      root.querySelector('.xg-lb-prev').addEventListener('click', () => this.showMedia(this.media.index - 1));
+      root.querySelector('.xg-lb-next').addEventListener('click', () => this.showMedia(this.media.index + 1));
+      this.media.copy = this.button(T.copyFull, ICONS.copies, () => {
+        const media = tweet.media[this.media.index];
+        if (media.kind === 'photo') this.owner.copySelectedPhoto({ tweet, media });
+      });
+      this.media.error = el('div', 'xg-comment-media-error'); this.media.error.hidden = true;
+      root.append(this.media.error);
+      for (const element of [this.media.image, this.media.video]) element.addEventListener('error', () => {
+        if (this.media?.root !== root || element.hidden || !element.getAttribute('src')) return;
+        this.media.error.textContent = T.mediaUnavailable; this.media.error.hidden = false;
+      });
+      root.querySelector('.xg-comment-media-actions').append(
+        this.button(T.download, ICONS.download, event => downloadItem({ tweet, media: tweet.media[this.media.index] }, event.currentTarget)),
+        this.media.copy,
+        this.button(T.openPostForeground, ICONS.external, () => openInForeground(tweet.url)));
+      this.list.inert = true; this.body.append(root); this.showMedia(index); root.focus(); this.backButton.disabled = false;
+    }
+
+    showMedia(index) {
+      const view = this.media;
+      if (!view) return;
+      view.index = clamp(index, 0, view.tweet.media.length - 1);
+      const media = view.tweet.media[view.index];
+      view.error.hidden = true; view.copy.disabled = media.kind !== 'photo';
+      view.video.pause(); view.video.removeAttribute('src'); view.video.load();
+      view.image.hidden = media.kind !== 'photo'; view.video.hidden = media.kind === 'photo';
+      if (media.kind === 'photo') view.image.src = mediaUrl(media, 'orig');
+      else {
+        view.video.src = media.videoUrl; view.video.loop = media.kind === 'gif';
+        this.owner.applyVolume(view.video, media); void view.video.play().catch(() => {});
+      }
+      view.root.querySelector('.xg-lb-counter').textContent = `${view.index + 1} / ${view.tweet.media.length}`;
+      view.root.querySelector('.xg-lb-prev').disabled = view.index === 0;
+      view.root.querySelector('.xg-lb-next').disabled = view.index === view.tweet.media.length - 1;
+      view.zoom.setMedia(media.w, media.h);
+    }
+
+    closeMedia() {
+      if (!this.media) return;
+      this.media.video.pause(); this.media.video.removeAttribute('src'); this.media.video.load();
+      this.media.zoom.reset(); this.media.zoom.observer.disconnect(); this.media.root.remove(); this.media = null;
+      this.list.inert = false; this.backButton.disabled = !this.history.length;
+      this.select(this.state.selected, { focus: true });
+      if (this.state.selected < 0) this.root?.focus({ preventScroll: true });
+    }
+
+    pauseMedia() { for (const video of this.root?.querySelectorAll('video') || []) video.pause(); }
+
+    close({ restoreFocus = true } = {}) {
+      this.isOpen = false; this.cancel(); this.closeMedia(); this.pauseMedia(); this.root?.remove();
+      for (const [node, inert] of this.inertNodes || []) node.inert = inert;
+      if (this.owner.comments === this) this.owner.comments = null;
+      if (restoreFocus && this.previousFocus?.isConnected) this.previousFocus.focus({ preventScroll: true });
+    }
   }
 
   /* ═══════════════════════════════════════════════════════════════════════
@@ -2942,6 +3409,46 @@ html.xg-lock { overflow: hidden !important; }
 @keyframes xg-pulse { 50% { opacity: .3; } }
 
 .xg-lb { position: fixed; inset: 0; z-index: 2147483100; display: flex; flex-direction: column; contain: layout style; background: rgba(0,0,0,0.93); color: #e7e9ea; -webkit-user-select: none; user-select: none; touch-action: none; }
+.xg-comments-viewer { position: fixed; inset: 0; z-index: 2147483120; display: flex; flex-direction: column; min-height: 0; background: var(--xg-bg); color: var(--xg-text); }
+.xg-comments-header { flex: none; border-bottom: 1px solid var(--xg-border); background: var(--xg-bg); }
+.xg-comments-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; max-width: 980px; margin: auto; }
+.xg-comments-toolbar strong { flex: 1; min-width: 100px; }
+.xg-comments-sort { font: inherit; max-width: 200px; min-width: 0; padding: 6px; border: 1px solid var(--xg-border); border-radius: 9999px; background: var(--xg-bg); color: var(--xg-text); }
+.xg-comments-preview { max-width: 960px; margin: auto; padding: 0 12px 8px; max-height: 35vh; overflow: auto; overscroll-behavior: contain; }
+.xg-comments-preview-expanded { max-height: 45vh; }
+.xg-comments-preview:not(.xg-comments-preview-expanded) .xg-post-copy { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.xg-comments-preview:not(.xg-comments-preview-expanded) .xg-quoted-post { display: none; }
+.xg-comments-preview .xg-comment-attachments { float: right; margin: 0 0 4px 8px; }
+.xg-comments-preview .xg-comment-thumbnail { width: 48px; height: 48px; }
+.xg-comments-thread-title { max-width: 960px; margin: auto; padding: 4px 12px; color: var(--xg-text2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xg-comments-body { position: relative; flex: 1; min-height: 0; }
+.xg-comments-list { height: 100%; overflow: auto; overscroll-behavior: contain; scroll-padding: 12px; }
+.xg-comments-rows, .xg-comments-list > .xg-status { max-width: 820px; margin: auto; }
+.xg-comment { padding: 16px; border-bottom: 1px solid var(--xg-border); border-left: 3px solid transparent; overflow-wrap: anywhere; }
+.xg-comment-nested { margin-left: 24px; }
+.xg-comment-selected { border-left-color: var(--xg-accent); background: var(--xg-surface); }
+.xg-comment:focus-visible { outline: 2px solid var(--xg-accent); outline-offset: -2px; }
+.xg-comment-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; clear: both; }
+.xg-comment-actions > .xg-comments { display: inline-flex; gap: 5px; align-items: center; padding: 6px 10px; }
+.xg-comment-actions svg { width: 18px; height: 18px; }
+.xg-comment-actions .xg-like-button { position: static; }
+.xg-comment-attachments { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.xg-comment-thumbnail { position: relative; width: 112px; height: 112px; padding: 0; border: 1px solid var(--xg-border); border-radius: 12px; background: var(--xg-surface2); color: var(--xg-text); overflow: hidden; cursor: pointer; }
+.xg-comment-thumbnail img { width: 100%; height: 100%; object-fit: contain; }
+.xg-comment-play { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.25); color: #fff; }
+.xg-comment-play svg { width: 24px; height: 24px; }
+.xg-comment-media { position: absolute; z-index: 2; }
+.xg-comment-media-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 8px; }
+.xg-comment-media-actions .xg-pill { color: inherit; }
+.xg-comment-media-error { position: absolute; inset: 40% 12px auto; text-align: center; pointer-events: none; }
+@media (max-width: 600px) {
+  .xg-comments-toolbar { gap: 4px; padding: 4px; }
+  .xg-comments-toolbar .xg-pill { padding: 0 8px; font-size: 12px; }
+  .xg-comments-toolbar strong { min-width: 80px; }
+  .xg-comments-sort { max-width: 140px; font-size: 13px; }
+  .xg-comment-actions .xg-pill { padding: 0 8px; font-size: 12px; }
+  .xg-comment-nested { margin-left: 12px; }
+}
 .xg-lb-top { display: flex; align-items: center; gap: 8px; height: 53px; padding: 0 8px; flex: none; }
 .xg-lb-top .xg-round, .xg-lb-nav { color: #e7e9ea; }
 .xg-lb-top .xg-round:hover, .xg-lb-nav:hover { background: rgba(255,255,255,0.15); }
@@ -3197,6 +3704,7 @@ html.xg-lock { overflow: hidden !important; }
     }
 
     resetState() {
+      this.comments?.close({ restoreFocus: false });
       this.homeRequest?.abort();
       this.homeRequest = null;
       if (this.progressTimer) clearTimeout(this.progressTimer);
@@ -3309,6 +3817,7 @@ html.xg-lock { overflow: hidden !important; }
 
     close({ fromPopState = false } = {}) {
       if (!this.isOpen) return;
+      this.comments?.close({ restoreFocus: false });
       this.saveReadingProgress();
       this.isOpen = false;
       this.session++;
@@ -3364,7 +3873,7 @@ html.xg-lock { overflow: hidden !important; }
         e.stopPropagation(); e.stopImmediatePropagation?.();
         return;
       }
-      if (typing && !(e.key === 'Escape' && this.volumeMenu && !this.volumeMenu.hidden)) return;
+      if (typing && !this.comments?.isOpen && !(e.key === 'Escape' && this.volumeMenu && !this.volumeMenu.hidden)) return;
       if (this.shortcutHelp) {
         if (e.key === 'Escape' || (!modified && e.key === '?')) { consume(); if (!e.repeat) this.closeShortcutHelp(); }
         else if (e.key === 'Tab') {
@@ -3381,6 +3890,7 @@ html.xg-lock { overflow: hidden !important; }
         if (e.key === 'Escape') { consume(); this.closeAbout(); }
         return;
       }
+      if (this.comments?.isOpen) { this.comments.onKeyDown(e); return; }
       // Preserve native activation of buttons/links. Holding Enter on a heart must not toggle repeatedly.
       if ((e.key === 'Enter' || e.key === ' ') && e.target?.closest?.('button, a, [role="button"]')) {
         if (e.repeat && e.target.closest('.xg-like-button')) consume();
@@ -3429,7 +3939,7 @@ html.xg-lock { overflow: hidden !important; }
         } else this.moveGridSelection(delta, endpoint);
         return;
       }
-      if (['l', 'd', 'o', 'c'].includes(letter) && !inMenu) {
+      if ((['l', 'd', 'o', 'p', 'r'].includes(letter) || (letter === 'c' && e.shiftKey)) && !inMenu) {
         consume();
         if (e.repeat) return;
         const item = inViewer ? this.visibleItems()[this.lightboxIndex] : this.selectedGridItem();
@@ -3439,10 +3949,9 @@ html.xg-lock { overflow: hidden !important; }
           const button = inViewer ? this.lb?.querySelector('.xg-lb-dl') : item.el?.querySelector('.xg-dl');
           if (button) button.click();
         } else if (letter === 'o') openInBackground(item.tweet.url);
-        else if (letter === 'c') {
-          if (e.shiftKey) void this.copyPostUrl(item);
-          else openInForeground(item.tweet.url);
-        }
+        else if (letter === 'p') openInForeground(item.tweet.url);
+        else if (letter === 'r') this.openCommentsFor(item.tweet);
+        else if (letter === 'c') void this.copyPostUrl(item);
         return;
       }
       if (inViewer) { e.stopPropagation(); return; }
@@ -3744,6 +4253,20 @@ html.xg-lock { overflow: hidden !important; }
       this.restartTimeline({ discardProgress: true });
     }
 
+    openCommentsFor(tweet) {
+      if (!tweet || !this.isOpen || !this.checkViewer()) return;
+      if (this.comments?.isOpen) { this.comments.navigate(tweet); return; }
+      this.comments = new CommentsViewer(this, tweet);
+      this.comments.open();
+    }
+
+    onCommentLink(event) {
+      openComments(event, id => {
+        const tweet = this.items.find(item => item.tweet.id === id)?.tweet;
+        if (tweet) this.openCommentsFor(tweet);
+      });
+    }
+
     openShortcutHelp() {
       if (this.shortcutHelp || !this.root) return;
       this.shortcutReturnFocus = document.activeElement;
@@ -3751,11 +4274,11 @@ html.xg-lock { overflow: hidden !important; }
       panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-label', T.shortcuts);
       const rows = [['L', T.shortcutLike], ['← / → · K / J', T.shortcutNavigate], ['Enter', T.shortcutOpen],
         ['Ctrl+← / Ctrl+→', T.shortcutSeek],
-        ['Home / End', T.shortcutEnds], ['I', T.togglePostDrawer], ['T', T.textToggle], ['D', T.download], ['O', T.open], ['C', T.openComments], ['+ / −', T.shortcutZoom], ['0', T.shortcutFit],
+        ['Home / End', T.shortcutEnds], ['I', T.togglePostDrawer], ['T', T.textToggle], ['D', T.download], ['O', T.open], ['P', T.openPostForeground], ['R', T.viewComments], ['+ / −', T.shortcutZoom], ['0', T.shortcutFit],
         ['Shift+C', T.copyPostUrl], ['Ctrl/Cmd+C', T.copyFull], ['Esc', T.shortcutClose], ['?', T.shortcuts]];
       panel.innerHTML = `<div class="xg-about-card">
         <button class="xg-round xg-about-close" aria-label="${T.close}">${ICONS.close}</button>
-        <h2 class="xg-about-title">${T.shortcuts}</h2><p>${T.shortcutTarget}</p>
+        <h2 class="xg-about-title">${T.shortcuts}</h2><p>${T.shortcutTarget}</p><p>${T.commentNavigation}</p>
         <dl>${rows.map(([key, label]) => `<dt>${key}</dt><dd>${label}</dd>`).join('')}</dl>
         <div class="xg-help-diagnostics"><p>${T.diagnosticsHint}</p></div></div>`;
       panel.querySelector('.xg-help-diagnostics').append(feedDiagnosticButton());
@@ -4041,7 +4564,8 @@ html.xg-lock { overflow: hidden !important; }
       this.status = el('div', 'xg-status');
 
       root.append(header, this.grid, this.status);
-      root.addEventListener('click', openComments);
+      root.addEventListener('click', event => this.onCommentLink(event));
+      root.addEventListener('auxclick', event => this.onCommentLink(event));
       root.addEventListener('click', () => { this.toggleMenu(false); this.toggleSourceMenu(false); this.toggleMultiMenu(false); this.toggleRepliesMenu(false); this.toggleVolumeMenu(false); });
       document.body.append(root);
       this.root = root;
@@ -4503,6 +5027,7 @@ html.xg-lock { overflow: hidden !important; }
     /* ── data loading ──────────────────────────────────────────────────── */
 
     maybeLoad() {
+      if (this.comments?.isOpen) return;
       if (!this.isOpen || (!this.isHome && !this.user) || this.loading || this.ended || this.paused || this.retryTimer) return;
       if (this.status.dataset.state === 'error') return;
       this.loadMore();
@@ -4537,6 +5062,7 @@ html.xg-lock { overflow: hidden !important; }
     }
 
     async loadMore() {
+      if (this.comments?.isOpen) return;
       if (!this.isOpen || (!this.isHome && !this.user) || this.loading || this.ended || !this.checkViewer()) return;
       this.loading = true;
       this.paused = false;
@@ -5694,11 +6220,18 @@ html.xg-lock { overflow: hidden !important; }
     const profile = location.pathname.split('/')[1]?.toLowerCase();
     if (!profile) return null;
     for (const tablist of document.querySelectorAll('main [role="tablist"], [data-testid="primaryColumn"] [role="tablist"]')) {
-      for (const media of tablist.querySelectorAll('a[role="tab"][href]')) {
-        const path = media.getAttribute('href').split(/[?#]/, 1)[0];
-        const match = path.match(/^\/([A-Za-z0-9_]{1,15})\/media$/);
-        if (match?.[1].toLowerCase() === profile) return { tablist, media, screenName: match[1] };
+      let fallback = null;
+      for (const tab of tablist.querySelectorAll('a[role="tab"][href]')) {
+        const path = tab.getAttribute('href').split(/[?#]/, 1)[0];
+        const match = path.match(/^\/([A-Za-z0-9_]{1,15})\/(media|with_replies|reposts)$/);
+        if (match?.[1].toLowerCase() !== profile) continue;
+        const info = { tablist, tab, screenName: match[1] };
+        if (match[2] === 'media') return info;
+        fallback ||= info;
       }
+      // On the active Media route, Relay renders Videos/Photos as a menu button with no href.
+      // Replies and Reposts still identify the profile and provide an ordinary link to clone.
+      if (fallback) return fallback;
     }
     return null;
   }
@@ -5727,18 +6260,18 @@ html.xg-lock { overflow: hidden !important; }
     if (/^\/home\/?$/.test(location.pathname)) { ensureHomeTab(); return; }
     const info = findProfileTablist();
     if (!info) return;
-    const { tablist, media, screenName } = info;
+    const { tablist, tab, screenName } = info;
     let existing = tablist.querySelector('.xg-tab');
     if (existing?.dataset.home === '1') { existing.remove(); existing = null; }
     if (existing) {
       if (existing.dataset.screenName !== screenName) { existing.dataset.screenName = screenName; existing.href = `/${screenName}#gallery`; }
       return;
     }
-    const presentation = media.closest('[role="presentation"]');
-    const template = presentation && tablist.contains(presentation) ? presentation : media;
+    const presentation = tab.closest('[role="presentation"]');
+    const template = presentation && tablist.contains(presentation) ? presentation : tab;
     const clone = template.cloneNode(true);
     clone.dataset.xgEntry = '1';
-    const link = template === media ? clone : clone.querySelector('a[role="tab"]');
+    const link = template === tab ? clone : clone.querySelector('a[role="tab"]');
     link.classList.add('xg-tab');
     link.dataset.screenName = screenName;
     link.href = `/${screenName}#gallery`;
