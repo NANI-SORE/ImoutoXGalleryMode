@@ -2,7 +2,7 @@
 // @name         X Gallery Mode
 // @name:ru      X Галерея
 // @namespace    imouto.x-gallery-mode
-// @version      1.23.0
+// @version      1.24.0
 // @description  Fullscreen X/Twitter gallery for profiles and For you / Following feeds: photos, videos, text and quotes, likes, zoom/pan, keyboard controls, original downloads, clipboard copying and saved artist progress.
 // @description:ru  Полноэкранная галерея профилей и лент X/Twitter: фото, видео, текст и цитаты, лайки, масштабирование, горячие клавиши, скачивание оригиналов, копирование изображений и ссылок, сохранение позиции у авторов.
 // @author       ImoutoChan, NaniDeagle
@@ -28,6 +28,14 @@
 
 /*
   Changelog
+
+  1.24.0 — 2026-11-28
+    • Restore the Gallery tab during busy page loads, late tab hydration and history navigation.
+    • Keep Russian interface wording informal and conversational.
+    • Show a slim video progress bar along the bottom of the viewer.
+    • Explain profile loading pauses after pages without new media; Load more continues browsing.
+    • Explain empty Media history and offer an explicit restart with Posts to try deeper history.
+    • Include redacted profile pagination, cursor progress and request failures in diagnostics.
 
   1.23.0 — 2026-11-28
     • Seek the active grid or viewer video by ten seconds with Ctrl+Left / Ctrl+Right.
@@ -420,7 +428,7 @@
 
   // Shown in the About dialog. VERSION and UPDATED must match @version and the newest changelog entry;
   // tests/gallery.test.js fails when they drift apart.
-  const VERSION = '1.23.0';
+  const VERSION = '1.24.0';
   const UPDATED = '2026-11-28';
   const REPO_URL = 'https://github.com/ImoutoChan/ImoutoXGalleryMode';
   const LOGO = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz48c3ZnIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDMxLjM0IDI3LjI3Ij48ZGVmcz48c3R5bGU+LmR7ZmlsbDojZmZmO30uZXtmaWxsOiMyMzFmMjA7fTwvc3R5bGU+PC9kZWZzPjxnIGlkPSJhIi8+PGcgaWQ9ImIiPjxnIGlkPSJjIj48Zz48cGF0aCBjbGFzcz0iZSIgZD0iTTE5Ljk2LC44MmgwYy0xLjY2LC42LTMuMjMsMS42LTQuNDQsMi44NmgwYy0uOTYtMS4yMy0yLjQyLTIuMi00LjA0LTIuODRoMEM2LjA2LTEuNjYtMS43NywxLjU4LC4zNiw5LjR2LjAzYy41NiwxLjc4LDEuODQsNC4yOCw0LjE3LDZ2MGgwYzMuMTksMi4zMywxMC4zMiw4LjksMTEuMDgsMTEuODNoMGMuODEtMy4yNyw2LjcyLTcuMjgsMTEuMDctMTEuNTZoMGMyLjA0LTIsMy43My00LjA4LDQuMzYtNi4yMUMzMi44MSwyLjQ3LDI2LjAzLTEuOTEsMTkuOTYsLjgyWiIvPjxwYXRoIGNsYXNzPSJkIiBkPSJNMTkuOTcsLjgyYy0xLjY3LC42LTMuMjMsMS42LTQuNDUsMi44Ni0uOTYtMS4yMi0yLjQxLTIuMi00LjA0LTIuODNDNi4wNS0xLjY3LTEuNzcsMS41OCwuMzYsOS40YzAsLjAxLDAsLjAyLDAsLjAyLC41NywxLjc4LDEuODUsNC4yOCw0LjE4LDYuMDEsMS41OSwxLjE3LDQuMTgsMy4zOSw2LjQ2LDUuNjksMi4yNywyLjMsNC4yNSw0LjY4LDQuNjMsNi4xNCwuNC0xLjY0LDIuMDgtMy40Niw0LjItNS40LDIuMTMtMS45NSw0LjctNC4wMiw2Ljg3LTYuMTYsMi4wNi0yLjAxLDMuNzMtNC4wOCw0LjM3LTYuMkMzMi44MSwyLjQ3LDI2LjA0LTEuOTEsMTkuOTcsLjgyWm0tLjMsMS41MmMuMTMsLjEsMS45NCwxLjg3LDMuMjIsNi44NS0uNjgsMS4wOC0yLjA2LDMuMTItMi43Niw0LjE1LDEuMzUtMi40Mi0zLjktOC42Ni0zLjktOC42NiwxLTEuMDUsMi4wNy0xLjgzLDMuNDQtMi4zM1ptLTcuNzcsLjA3YzEuMjksLjUyLDIuMTgsMS4xOSwyLjk0LDIuMTgsMCwwLTQuODQsNS4xNS00Ljg5LDcuNDItLjY3LTEuMDctMS4wOS0xLjUyLTEuNzEtMi43NiwuNTEtMS43NCwxLjk3LTUuNTUsMy42Ny02Ljg0Wm0tMS45Ni0uOTJjLS4zLC4xMi0yLjMsMS4wMS01LjQsMy4zNkMxLjc0LDYuOTksMS4zMiw3LjUsMS4yNCw3Ljc5LC40MiwyLjI3LDYuMjcsMCw5Ljk0LDEuNVpNMS44NCw5LjY5Yy4wOS0uMywuNTctMS44NCwzLjQzLTQsMy4yNy0yLjUsNS41MS0zLjU3LDUuNTktMy42LTEuODEsMS4zNy0zLjAzLDQuOTMtMy41OCw2Ljc5LS40MSwxLjA1LTEuNTgsMi43Mi0yLjE0LDUuMzYtMS45My0xLjQ0LTIuODItMy4wNi0zLjMtNC41NFptMTMuMTEsMTQuOTFjLS42MS0yLjQzLTguOTUtOS41MS04Ljk1LTkuNTEsLjU4LTIuNzIsMS4zLTMuMTQsMS43MS00LjM0LDIuNjEsNC43Nyw3LjEyLDkuNjgsNy4yNCwxMy44NFptLTQuMzQtMTEuMzVjLjA1LTIuMzYsNC45Mi03Ljg0LDQuOTItNy44NCwxLjc0LDIuNzUsMi42OSw0LjAyLDMuMyw1LjI5LDIuMjcsNC43OC0xLjYyLDQuMzctMi45NywxMi43LTEuMDItMy41Ny0zLjEyLTYuMTgtNS4yNC0xMC4xNVptNS45OCwxMS4xMWMxLjUyLTcuNTcsNC4yNy05Ljk3LDYuODItMTQuMjcsMS4wMywxLjcyLDEuNCwyLjk5LDEuODgsNS4zLTMuNTcsMy41NS04LjA1LDYuMjYtOC43LDguOTdabTkuNTctOS43N2MtLjQ3LTIuMzEtMS4wOC0zLjkxLTIuMTEtNS42NC0xLjItNC42NS0zLjA0LTYuNC0zLjM3LTYuNjgsMy4zNywxLjk1LDcuNzksNC4xMyw5LjA3LDcuMTctLjUyLDEuNzYtMS45MSwzLjQ5LTMuNTksNS4xNVptMy45Ni02LjQyYy0xLjI2LTIuOTktNS40OS00LjcxLTguODItNi42NCw0LjYyLTEuOTgsOS41NCwyLjA3LDguODIsNi42NFoiLz48cGF0aCBjbGFzcz0iZCIgZD0iTTE1LjMyLDYuMjRjMCwxLjM3LS44NywyLjY1LTEuMDYsMy4wMS0zLjIyLDQuNDgtLjYsNy4xMiwxLjA1LDExLjE5LDUuMDctOC44MSwyLjMxLTYuNTQsMC0xNC4yWm0uMDgsNy40OWMtLjQ4LC45Mi0uNjksMi4xNi0uNjYsMy4zNy0uOTMtMS45My0xLjczLTMuNTEtLjA1LTUuODgsLjEzLS4yNCwuNjktMS4wNywuNjktMS45NiwxLjM5LDQuNjEsMi45OCwzLjc3LC41OCw4LjE3LC4xMS0xLjM1LS4wOC0yLjc2LS41Ni0zLjdaIi8+PC9nPjwvZz48L2c+PC9zdmc+';
@@ -444,6 +452,10 @@
       home: 'Home', forYou: 'For you', following: 'Following', refresh: 'Refresh feed',
       homeHint: 'Posts from this feed, in feed order. Reading progress is not saved.',
       feedSparse: 'Recent pages added very few visible items. Automatic loading is paused.',
+      profileSparse: 'Recent pages added no new media. Loading is paused; choose Load more to check older posts.',
+      mediaHistoryLimited: 'X returned no posts from Media. This source can stop before the profile\'s media count. Try Posts for more history; some replies may be missing.',
+      restartWithPosts: 'Restart with Posts',
+      videoProgress: 'Video progress',
       feedRepeating: 'This feed is repeating pages. Automatic loading is paused.',
       homeUnavailable: 'Could not read this feed. Close the gallery, open that feed in X, scroll once, then try Gallery again.',
       tab: 'Gallery', photos: 'media', posts: 'posts', videos: 'Videos', popular: 'Popular', recent: 'Most recent',
@@ -504,9 +516,13 @@
       showMore: 'Показать ещё', showLess: 'Свернуть', collapsePost: 'Свернуть медиа этого поста', expandPost: 'Развернуть медиа этого поста',
       stitch: 'Объединить все фото', stitching: 'Объединение фото…', stitched: 'Объединённые фото', stitchFailed: 'Не удалось объединить фото. Попробуй ещё раз.',
       textPost: 'Текстовый пост',
-      home: 'Главная', forYou: 'Для вас', following: 'Подписки', refresh: 'Обновить ленту',
+      home: 'Главная', forYou: 'Для тебя', following: 'Подписки', refresh: 'Обновить ленту',
       homeHint: 'Посты в порядке ленты. Позиция просмотра не сохраняется.',
       feedSparse: 'На последних страницах мало новых видимых элементов. Автозагрузка приостановлена.',
+      profileSparse: 'На последних страницах нет новых медиа. Загрузка на паузе. Нажми «Загрузить ещё», чтобы поискать старые посты.',
+      mediaHistoryLimited: 'X не вернул постов из «Медиа», хотя счётчик профиля может показывать больше. Попробуй «Посты», чтобы найти старые записи; там могут быть не все ответы.',
+      restartWithPosts: 'Начать заново с «Постов»',
+      videoProgress: 'Прогресс видео',
       feedRepeating: 'Лента повторяет страницы. Автозагрузка приостановлена.',
       homeUnavailable: 'Не удалось прочитать ленту. Закрой галерею, открой эту ленту в X, прокрути её и снова открой галерею.',
       tab: 'Галерея', photos: 'медиа', posts: 'постов', videos: 'Видео', popular: 'Популярные', recent: 'Сначала новые',
@@ -1057,17 +1073,29 @@
   //         'originals' = UserOriginalsTimeline (Posts tab; text posts included, sortable by likes).
   // In Auto mode only, an empty first media page falls back to 'originals'.
   async function fetchTimelinePage(sort, source, userId, cursor) {
+    const id = ++FeedDiagnostics.sequence, endpoint = source === 'media' ? 'UserMedia' : 'UserOriginalsTimeline';
+    FeedDiagnostics.record('profile-request', { id, endpoint, sort, hasCursor: Boolean(cursor) });
     let json;
-    if (source === 'media') {
-      const variables = { userId, count: PAGE_SIZE, includePromotedContent: false, withClientEventToken: false, withBirdwatchNotes: false, withVoice: true };
-      if (cursor) variables.cursor = cursor;
-      json = await gql('UserMedia', variables, TIMELINE_FEATURES, { withArticlePlainText: false });
-    } else {
-      const variables = { userId, count: PAGE_SIZE, sortByMostLiked: sort !== 'recent', includePromotedContent: false, withQuickPromoteEligibilityTweetFields: true, withVoice: true };
-      if (cursor) variables.cursor = cursor;
-      json = await gql('UserOriginalsTimeline', variables, TIMELINE_FEATURES, { withArticlePlainText: false });
+    try {
+      if (source === 'media') {
+        const variables = { userId, count: PAGE_SIZE, includePromotedContent: false, withClientEventToken: false, withBirdwatchNotes: false, withVoice: true };
+        if (cursor) variables.cursor = cursor;
+        json = await gql('UserMedia', variables, TIMELINE_FEATURES, { withArticlePlainText: false });
+      } else {
+        const variables = { userId, count: PAGE_SIZE, sortByMostLiked: sort !== 'recent', includePromotedContent: false, withQuickPromoteEligibilityTweetFields: true, withVoice: true };
+        if (cursor) variables.cursor = cursor;
+        json = await gql('UserOriginalsTimeline', variables, TIMELINE_FEATURES, { withArticlePlainText: false });
+      }
+      const page = parseTimeline(json);
+      FeedDiagnostics.record('profile-page', { id, posts: page.tweets.length, mediaPosts: page.tweets.filter(tweet => tweet.media?.length).length, hasNextCursor: Boolean(page.cursor),
+        cursorChanged: Boolean(page.cursor && page.cursor !== cursor), repeatedCursor: Boolean(page.cursor && page.cursor === cursor) });
+      if (!page.tweets.length) FeedDiagnostics.record('response-schema', { id, ...FeedDiagnostics.responseShape(json) });
+      return page;
+    } catch (error) {
+      FeedDiagnostics.record('profile-request-error', { id, ...FeedDiagnostics.error(error) });
+      if (json) FeedDiagnostics.record('response-schema', { id, ...FeedDiagnostics.responseShape(json) });
+      throw error;
     }
-    return parseTimeline(json);
   }
 
   function parseTimeline(json) {
@@ -1210,13 +1238,13 @@
       quoted_status_id_str retweeted_status_id_str`.split(/\s+/)),
     detailKeys: new Set(`ms event feed activeFeed endpoint method transport matchedHome nativeTabs queryKeys id
       schema root timelines sampleTweet errorCodes path count length sample keys truncated errorType status frames line column
-      source reason recovered hasVariables hasFeatures posts hasCursor stats currentAccount code readable payload
+      source sort reason recovered hasVariables hasFeatures posts mediaPosts hasCursor stats currentAccount code readable payload
       beforeDocumentReady attempt seenTweetIdsCount filters replies videos duplicates columns loadedItems
       receivedPosts repeatedPosts newPosts addedItems visibleAdded totalItems visibleItems hasNextCursor cursorChanged
       repeatedCursor emptyPages recentVisibleAdded paused ended pages tweetResults normalized missingLegacy unresolvedReposts
       promoted unsupportedItems control selected expanded menuFound menuItemFound activationAttempts action
       <redacted> <field> <id>`.split(/\s+/)),
-    safeWords: new Set(`for-you following artist all threads none GET POST fetch xhr xmlhttprequest resource-timing
+    safeWords: new Set(`for-you following artist profile media originals recent popular all threads none GET POST fetch xhr xmlhttprequest resource-timing
       http-error missing-parameters invalid-parameters other-profile unreadable-request unsupported-response cursor sparse
       Error ApiError TypeError ReferenceError SyntaxError AbortError TimeoutError NetworkError
       resource-rate-limit resource-home-request template-recovered template-rejected template-accepted native-request
@@ -1225,7 +1253,7 @@
       observer-installed template-cache-hit discovery-start discovery-controls discovery-action discovery-scroll discovery-timeout gallery-request
       menu tab select-tab open-menu select-all switch-away return-tab
       gallery-response page-parse-failed unresolved-repost-schema page-parsed gallery-error gallery-load-start grid-added
-      pagination-paused null [redacted] [budget] [number] [boolean] [undefined] [object] <redacted> <field> <id>`
+      profile-request profile-page profile-request-error profile-grid-added pagination-paused null [redacted] [budget] [number] [boolean] [undefined] [object] <redacted> <field> <id>`
       .split(/\s+/).concat(['[other API read]', '[not a feed read]', '[no numeric code]'])),
     shape(value, maxDepth = 5, limit = 180) {
       let remaining = limit;
@@ -2858,8 +2886,8 @@ html.xg-lock { overflow: hidden !important; }
 #xg-root.xg-tiny .xg-icon-btn { display: none; }
 
 .xg-status { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 96px; padding: 24px 16px 40px; color: var(--xg-text2); text-align: center; }
-.xg-status[data-state="feed-paused"] { flex-wrap: wrap; }
-.xg-status[data-state="feed-paused"] > span { flex-basis: 100%; }
+.xg-status:is([data-state="feed-paused"], [data-state="more"], [data-state="end"]) { flex-wrap: wrap; }
+.xg-status:is([data-state="feed-paused"], [data-state="more"], [data-state="end"]) > span { flex-basis: 100%; }
 .xg-api { position: fixed; right: 74px; bottom: 12px; z-index: 4; width: max-content; max-width: calc(100vw - 86px);
   border: 1px solid var(--xg-border); border-radius: 18px; background: var(--xg-bg); box-shadow: var(--xg-shadow);
   font-size: 13px; line-height: 18px; }
@@ -2938,6 +2966,8 @@ html.xg-lock { overflow: hidden !important; }
 .xg-zoom-fit:hover { background: rgba(255,255,255,.15); }
 .xg-zoom-controls button:disabled { opacity: .4; cursor: default; }
 .xg-lb-video { max-width: calc(100vw - 32px); max-height: 100%; outline: 0; background: #000; }
+.xg-lb-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; z-index: 7; background: var(--xg-border); pointer-events: none; }
+.xg-lb-progress-fill { width: 100%; height: 100%; background: var(--xg-accent); transform: scaleX(0); transform-origin: left; }
 .xg-lb-nav { z-index: 2; position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 9999px; border: 0; background: rgba(0,0,0,0.5); cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; }
 .xg-lb-nav svg { width: 22px; height: 22px; }
@@ -3202,6 +3232,7 @@ html.xg-lock { overflow: hidden !important; }
       this.ended = false;
       this.loading = false;
       this.emptyPages = 0;
+      this.emptyMediaPages = 0;
       this.feedSeenTweetIds = [];
       this.feedCursors = new Set();
       this.feedPageYield = [];
@@ -4333,14 +4364,19 @@ html.xg-lock { overflow: hidden !important; }
       if (!s) return;
       s.innerHTML = '';
       s.dataset.state = state;
+      const mediaStopped = !this.isFeed && this.source === 'media' && !this.resumePaused
+        && this.emptyMediaPages > 0 && (state === 'end' || this.emptyMediaPages >= MAX_EMPTY_PAGES);
       if (state === 'loading') {
         s.append(el('div', 'xg-spinner'), el('span', null, T.loading));
       } else if (state === 'end') {
-        s.textContent = this.items.length ? T.end : this.isFeed ? T.emptyFeed : T.empty;
+        if (mediaStopped) s.append(el('span', null, T.mediaHistoryLimited));
+        else s.textContent = this.items.length ? T.end : this.isFeed ? T.emptyFeed : T.empty;
       } else if (state === 'more' || state === 'feed-paused') {
         const btn = el('button', 'xg-pill', T.loadMore);
         btn.addEventListener('click', () => this.continueLoading());
         if (state === 'feed-paused') s.append(el('span', null, this.feedPauseReason === 'cursor' ? T.feedRepeating : T.feedSparse));
+        else if (mediaStopped) s.append(el('span', null, T.mediaHistoryLimited));
+        else if (this.emptyPages >= MAX_EMPTY_PAGES && !this.resumePaused) s.append(el('span', null, T.profileSparse));
         s.append(btn);
         if (state === 'feed-paused') {
           if (this.isHome) {
@@ -4366,6 +4402,11 @@ html.xg-lock { overflow: hidden !important; }
         tick();
         s.append(el('div', 'xg-spinner'), label);
       }
+      if (mediaStopped && (state === 'more' || state === 'end')) {
+        const restart = el('button', 'xg-pill', T.restartWithPosts);
+        restart.addEventListener('click', () => this.setSource('originals'));
+        s.append(restart);
+      }
     }
 
     // Retry the initial user lookup after an error.
@@ -4386,7 +4427,7 @@ html.xg-lock { overflow: hidden !important; }
     }
 
     showError(e) {
-      if (this.isFeed && typeof FeedDiagnostics !== 'undefined') FeedDiagnostics.record('gallery-error', { feed: this.isArtistFeed ? 'artist' : this.homeFeed, ...FeedDiagnostics.error(e), loadedItems: this.items.length });
+      if (typeof FeedDiagnostics !== 'undefined') FeedDiagnostics.record('gallery-error', { feed: this.isHome ? this.homeFeed : this.isArtistFeed ? 'artist' : 'profile', ...FeedDiagnostics.error(e), loadedItems: this.items.length });
       console.warn('[X Gallery]', e);
       if (e instanceof ApiError && e.status === 429) this.setStatus('rate-limited', e.retryAt);
       else this.setStatus('error', userErrorMessage(e));
@@ -4470,6 +4511,7 @@ html.xg-lock { overflow: hidden !important; }
     continueLoading() {
       this.paused = false;
       this.emptyPages = 0;
+      this.emptyMediaPages = 0;
       this.feedPageYield = [];
       this.feedCursors?.clear();
       this.feedPauseReason = null;
@@ -4528,13 +4570,14 @@ html.xg-lock { overflow: hidden !important; }
           tweets: this.isArtistFeed ? tweets : tweets.filter((tweet) => !tweet.isRetweet && (!tweet.userId || tweet.userId === this.user.id) && tweet.media?.length) };
         this.lastPage = page;
         const visibleBefore = this.isFeed ? this.visibleItems().length : 0;
-        const repeatedPosts = this.isFeed ? tweets.filter(tweet => this.postIds.has(tweet.id)).length : 0;
+        const repeatedPosts = tweets.filter(tweet => this.postIds.has(tweet.id)).length;
         const added = this.addTweets(tweets, page);
         const visibleAdded = this.isFeed ? Math.max(0, this.visibleItems().length - visibleBefore) : added;
         const repeatedCursor = this.isFeed ? this.recordFeedProgress(tweets, seenTweetIds, inputCursor, cursor, visibleAdded) : cursor === inputCursor;
         if (!cursor || (!this.isFeed && repeatedCursor)) this.ended = true;
         this.cursor = cursor;
         this.emptyPages = visibleAdded ? 0 : this.emptyPages + 1;
+        this.emptyMediaPages = source === 'media' && !tweets.length ? this.emptyMediaPages + 1 : 0;
         if (this.emptyPages >= MAX_EMPTY_PAGES || (this.isFeed && this.feedPauseReason)) this.paused = true;
         if (this.isFeed) {
           FeedDiagnostics.record('grid-added', { feed: this.isArtistFeed ? 'artist' : this.homeFeed, receivedPosts: tweets.length,
@@ -4544,6 +4587,12 @@ html.xg-lock { overflow: hidden !important; }
             recentVisibleAdded: this.feedPageYield.reduce((sum, count) => sum + count, 0), paused: this.paused, ended: this.ended });
           if (this.paused && !this.ended) FeedDiagnostics.record('pagination-paused', {
             feed: this.isArtistFeed ? 'artist' : this.homeFeed, reason: this.feedPauseReason || 'sparse', pages: this.feedPageYield.length });
+        } else if (typeof FeedDiagnostics !== 'undefined') {
+          FeedDiagnostics.record('profile-grid-added', { source, sort, pages: page.number, receivedPosts: tweets.length, repeatedPosts,
+            addedItems: added, totalItems: this.items.length, hasNextCursor: Boolean(cursor),
+            cursorChanged: Boolean(cursor && cursor !== inputCursor), repeatedCursor: Boolean(cursor && repeatedCursor),
+            emptyPages: this.emptyPages, paused: this.paused, ended: this.ended });
+          if (this.paused && !this.ended) FeedDiagnostics.record('pagination-paused', { feed: 'profile', reason: 'sparse', pages: this.emptyPages });
         }
         this.loading = false;
         if (this.progressEnabled && this.items.length) {
@@ -5268,7 +5317,8 @@ html.xg-lock { overflow: hidden !important; }
               <button class="xg-pill xg-lb-copy" title="${T.copyFull} (Ctrl/Cmd+C)" aria-keyshortcuts="Control+C Meta+C">${ICONS.copies}<span aria-live="polite">${T.copy}</span></button>
               <a class="xg-pill xg-lb-open" target="_blank" rel="noopener" title="${T.open} (O)" aria-keyshortcuts="O">${ICONS.external}<span>${T.open}</span></a>
             </div>
-          </div></aside>`;
+          </div></aside>
+          <div class="xg-lb-progress" role="progressbar" aria-label="${T.videoProgress}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><div class="xg-lb-progress-fill"></div></div>`;
         lb.querySelector('.xg-lb-drawer-toggle').addEventListener('click', (event) => { event.stopPropagation(); this.togglePostDrawer(); });
         lb.querySelector('.xg-lb-text').addEventListener('click', togglePostExpansion);
         lb.querySelector('.xg-lb-close').addEventListener('click', () => this.closeLightbox());
@@ -5290,6 +5340,9 @@ html.xg-lock { overflow: hidden !important; }
         lbImg.addEventListener('load', () => this.onLightboxImageSettled(lbImg));
         lbImg.addEventListener('error', () => this.onLightboxImageSettled(lbImg, { failed: true }));
         const lbVideo = lb.querySelector('.xg-lb-video');
+        for (const type of ['timeupdate', 'loadedmetadata', 'durationchange', 'seeking', 'seeked', 'emptied', 'ended']) {
+          lbVideo.addEventListener(type, () => this.renderVideoProgress());
+        }
         lbVideo.addEventListener('play', () => { if (!lbVideo.paused) this.stopPreview(); });
         for (const type of ['canplay', 'playing', 'error']) lbVideo.addEventListener(type, () => {
           // Ignore queued events belonging to an old/cleared source.
@@ -5484,6 +5537,7 @@ html.xg-lock { overflow: hidden !important; }
         this.showLightboxPhoto(item, img);
         img.alt = tweet.text.slice(0, 200);
       }
+      this.renderVideoProgress();
       lb.querySelector('.xg-lb-counter').textContent = `${this.lightboxIndex + 1} / ${list.length}`;
       const groupCounter = lb.querySelector('.xg-lb-group-counter');
       const groupSize = tweet.media?.length || 0;
@@ -5588,6 +5642,18 @@ html.xg-lock { overflow: hidden !important; }
     setLightboxLoading(on) {
       const loader = this.lb?.querySelector('.xg-lb-loader');
       if (loader) loader.hidden = !on;
+    }
+
+    renderVideoProgress() {
+      const bar = this.lb?.querySelector('.xg-lb-progress');
+      const video = this.lb?.querySelector('.xg-lb-video');
+      if (!bar || !video) return;
+      const visible = this.lightboxIndex >= 0 && !video.hidden && video.readyState >= 1
+        && Number.isFinite(video.duration) && video.duration > 0 && Number.isFinite(video.currentTime);
+      const progress = visible ? clamp(video.currentTime / video.duration, 0, 1) : 0;
+      bar.hidden = !visible;
+      bar.querySelector('.xg-lb-progress-fill').style.transform = `scaleX(${progress})`;
+      bar.setAttribute('aria-valuenow', String(Math.round(progress * 100)));
     }
 
     stopVideo() {
@@ -5704,14 +5770,28 @@ html.xg-lock { overflow: hidden !important; }
     if (info) gallery.open(info.screenName, { pushHistory: false });
   }
 
-  const onDomChange = debounce(() => { ViewerSession.current(); ensureTab(); handleHashRoute(); }, 120);
+  // Coalesce mutations without waiting for a quiet page: X can keep changing during hydration.
+  const onDomChange = (() => {
+    let pending = false;
+    return () => {
+      if (pending) return;
+      pending = true;
+      setTimeout(() => {
+        pending = false;
+        ViewerSession.current(); ensureTab(); handleHashRoute();
+      }, 120);
+    };
+  })();
   const onPageMutations = (records) => {
     if (records.some((record) => !gallery.root?.contains(record.target))) onDomChange();
   };
-  new MutationObserver(onPageMutations).observe(document, { childList: true, subtree: true });
+  new MutationObserver(onPageMutations).observe(document, {
+    childList: true, subtree: true, attributes: true, attributeFilter: ['href', 'role'],
+  });
   window.addEventListener('popstate', () => {
     if (gallery.isOpen && location.hash !== '#gallery') gallery.close({ fromPopState: true });
     else if (!gallery.isOpen && location.hash === '#gallery') handleHashRoute();
+    onDomChange();
   });
   HomeFeed.install();
   onDomChange();

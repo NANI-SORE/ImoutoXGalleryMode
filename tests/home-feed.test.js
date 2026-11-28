@@ -132,6 +132,7 @@ function harness() {
   vm.runInContext(
     section('  const ViewerSession =', '  // One page per viewer') +
       section('  class ApiError', '  const QueryIds') +
+      section('  async function fetchTimelinePage(', "  // Home uses the page's own read request") +
       section(
         '  function nativeHomeTabs()',
         '  /* ═══════════════════════════════════════════════════════════════════════\n     Post likes',
@@ -475,6 +476,58 @@ test('credential rotation invalidates feed templates even for the same account',
   assert.notEqual(h.HomeFeed.syncAccount(), before);
   assert.equal(h.HomeFeed.templates.size, 0);
 });
+test('profile diagnostics record page progress and request failures without private values', async () => {
+  const h = harness();
+  h.g.isHome = false;
+  h.g.user = { id: 'PRIVATE_PROFILE' };
+  h.settings.source = 'media';
+  h.settings.sort = 'recent';
+  h.ctx.PAGE_SIZE = 20;
+  h.ctx.TIMELINE_FEATURES = {};
+  const data = page([raw('PRIVATE_POST', 'PRIVATE_PROFILE')], 'PRIVATE_CURSOR');
+  h.ctx.gql = async () => ({ data: { user: { result: { timeline: { timeline: data.data.home.home_timeline_urt } } } } });
+  await h.g.loadMore();
+  assert.equal(h.g.items.length, 1);
+  let events = JSON.parse(h.FeedDiagnostics.report()).events;
+  assert.ok(events.some(event => event.event === 'profile-request' && event.endpoint === 'UserMedia' && event.sort === 'recent'));
+  assert.ok(events.some(event => event.event === 'profile-page' && event.posts === 1 && event.hasNextCursor));
+  assert.ok(events.some(event => event.event === 'profile-grid-added' && event.totalItems === 1 && !event.ended));
+  await h.g.loadMore();
+  const repeated = JSON.parse(h.FeedDiagnostics.report()).events.filter(event => event.event === 'profile-grid-added').at(-1);
+  assert.equal(repeated.receivedPosts, 1);
+  assert.equal(repeated.repeatedPosts, 1);
+  assert.equal(repeated.addedItems, 0, 'a nonempty Media response can contain only previously loaded posts');
+  assert.ok(events.some(event => event.event === 'profile-page' && event.mediaPosts === 1));
+  h.g.ended = false;
+  h.ctx.gql = async () => { throw new h.ApiError('PRIVATE_ERROR', { status: 429 }); };
+  await h.g.loadMore();
+  events = JSON.parse(h.FeedDiagnostics.report()).events;
+  assert.ok(events.some(event => event.event === 'profile-request-error' && event.status === 429));
+  assert.equal(h.g.cursor, 'PRIVATE_CURSOR', 'a failed request keeps the cursor for retry');
+  assert.doesNotMatch(h.FeedDiagnostics.report(), /PRIVATE_|api\.x\.com|csrf|authorization/);
+});
+
+test('profile diagnostics distinguish a repeated cursor from a missing next cursor', async () => {
+  for (const cursor of ['PRIVATE_CURSOR', null]) {
+    const h = harness();
+    h.g.isHome = false;
+    h.g.user = { id: 'artist' };
+    h.g.cursor = 'PRIVATE_CURSOR';
+    h.settings.source = 'originals';
+    h.ctx.PAGE_SIZE = 20;
+    h.ctx.TIMELINE_FEATURES = {};
+    const data = page([], cursor);
+    h.ctx.gql = async () => ({ data: { user: { result: { timeline_v2: { timeline: data.data.home.home_timeline_urt } } } } });
+    await h.g.loadMore();
+    assert.equal(h.g.ended, true);
+    const result = JSON.parse(h.FeedDiagnostics.report()).events.find(event => event.event === 'profile-grid-added');
+    assert.ok(result);
+    assert.equal(result.hasNextCursor, Boolean(cursor));
+    assert.equal(result.repeatedCursor, Boolean(cursor));
+    assert.equal(result.ended, true);
+  }
+});
+
 test('switching feeds starts from the top and ignores the old in-flight page', async () => {
   const h = harness(),
     { g } = h;

@@ -207,6 +207,23 @@ function harness(pages = [], db = new Map(), userId = 'artist', viewerId = '100'
   };
 }
 
+test('profile pagination continues beyond one thousand cards with fresh cursors', async () => {
+  const pages = Array.from({ length: 55 }, (_, page) => ({
+    tweets: Array.from({ length: 20 }, (_, index) => tweet(String(page * 20 + index))),
+    cursor: page === 54 ? null : `after-${page + 1}`,
+  }));
+  const h = harness(pages);
+  for (let page = 0; page < 55; page++) {
+    await h.g.loadMore();
+    assert.equal(h.g.items.length, (page + 1) * 20);
+    assert.equal(h.g.ended, page === 54);
+    assert.equal(h.g.paused, false);
+  }
+  assert.equal(h.calls.length, 55);
+  assert.equal(h.calls[50][3], 'after-50', 'the request after card 1000 uses the next cursor');
+  assert.equal(h.g.visibleItems().length, 1100);
+});
+
 test('restores only the viewed page, not earlier or prefetched pages, and continues from that page cursor', async () => {
   const h = harness([
     { tweets: [tweet('p1a'), tweet('p1b')], cursor: 'after-1' },

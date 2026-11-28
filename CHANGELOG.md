@@ -4,6 +4,14 @@ The scripts remain the authoritative release history.
 
 ## Main script
 
+### 1.24.0 — 2026-11-28
+- Restore the Gallery tab during busy page loads, late tab hydration and history navigation.
+- Keep Russian interface wording informal and conversational.
+- Show a slim video progress bar along the bottom of the viewer.
+- Explain profile loading pauses after pages without new media; Load more continues browsing.
+- Explain empty Media history and offer an explicit restart with Posts to try deeper history.
+- Include redacted profile pagination, cursor progress and request failures in diagnostics.
+
 ### 1.23.0 — 2026-11-28
 - Seek the active grid or viewer video by ten seconds with Ctrl+Left / Ctrl+Right.
 - Resume the grid video's playback position when opening it in the viewer.

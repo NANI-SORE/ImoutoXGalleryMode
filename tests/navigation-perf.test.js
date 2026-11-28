@@ -223,3 +223,81 @@ test('gallery mutations do not trigger whole-page profile discovery, while X cha
   ctx.handle([{ target: page }]);
   assert.equal(scans, 2);
 });
+
+function pageObserverHarness() {
+  let time = 0, nextTimer = 0, scans = 0, observer, options;
+  const timers = new Map(), listeners = {};
+  const outside = {}, inside = {};
+  const ctx = vm.createContext({
+    gallery: { isOpen: false, root: { contains: node => node === inside } },
+    document: {},
+    window: { addEventListener: (name, fn) => { listeners[name] = fn; } },
+    location: { hash: '' },
+    ViewerSession: { current() {} },
+    HomeFeed: { install() {} },
+    ensureTab: () => scans++,
+    handleHashRoute() {},
+    MutationObserver: class {
+      constructor(fn) { observer = fn; }
+      observe(_target, config) { options = config; }
+    },
+    setTimeout(fn, delay) { const id = ++nextTimer; timers.set(id, { fn, at: time + delay }); return id; },
+    clearTimeout: id => timers.delete(id),
+  });
+  vm.runInContext(
+    source.slice(source.indexOf('  const debounce ='), source.indexOf('\n', source.indexOf('  const debounce ='))) +
+    source.slice(source.indexOf('  const onDomChange ='), source.lastIndexOf('\n})();')),
+    ctx,
+  );
+  return {
+    get scans() { return scans; },
+    advance(ms) {
+      const until = time + ms;
+      for (;;) {
+        const next = [...timers].filter(([, task]) => task.at <= until).sort((a, b) => a[1].at - b[1].at)[0];
+        if (!next) break;
+        time = next[1].at;
+        timers.delete(next[0]);
+        next[1].fn();
+      }
+      time = until;
+    },
+    emit(type = 'childList', attributeName = null, target = outside) {
+      if (type === 'attributes' && (!options.attributes || !options.attributeFilter?.includes(attributeName))) return;
+      observer([{ type, attributeName, target }]);
+    },
+    inside,
+    listeners,
+  };
+}
+
+test('profile discovery runs during continuous refresh mutations instead of waiting for a quiet page', () => {
+  const h = pageObserverHarness();
+  for (let i = 0; i < 30; i++) { h.advance(40); h.emit(); }
+  assert.ok(h.scans >= 9, 'a busy page must not postpone discovery indefinitely');
+  assert.ok(h.scans <= 10, 'mutation bursts still coalesce into bounded scans');
+});
+
+test('profile discovery responds to late href and role hydration but ignores unrelated attributes and gallery updates', () => {
+  const h = pageObserverHarness();
+  h.advance(120);
+  assert.equal(h.scans, 1);
+  for (const attribute of ['href', 'role']) {
+    h.emit('attributes', attribute);
+    h.advance(120);
+  }
+  assert.equal(h.scans, 3);
+  h.emit('attributes', 'style');
+  h.emit('attributes', 'href', h.inside);
+  h.emit('childList', null, h.inside);
+  h.advance(120);
+  assert.equal(h.scans, 3);
+});
+
+test('history navigation rechecks the profile tab even when X reuses the existing DOM', () => {
+  const h = pageObserverHarness();
+  h.advance(120);
+  h.listeners.popstate();
+  h.advance(120);
+  assert.equal(h.scans, 2);
+});

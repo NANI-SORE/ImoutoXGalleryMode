@@ -143,11 +143,13 @@ function harness(pages = [], sort = 'popular', sourceChoice = 'auto') {
     ended: false,
     paused: false,
     emptyPages: 0,
+    emptyMediaPages: 0,
     lightboxIndex: -1,
     sentinelVisible: false,
     status: { dataset: {} },
     added: [],
     items: [],
+    postIds: new Set(),
     postOutlines: new Map(),
     setStatus(state) {
       this.status.dataset.state = state;
@@ -714,7 +716,7 @@ test('video posters stay blurred until ready and stale photo completions cannot 
   const spinner = { hidden: true };
   const generic = {
     querySelector() {
-      return {};
+      return { style: {} };
     },
     prepend() {},
     setAttribute() {},

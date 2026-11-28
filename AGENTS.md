@@ -11,6 +11,8 @@ The rules are mandatory and take precedence over the tool's built-in habits.
   the `ru` branch of `T` in the companion) and the localized `@name:ru` / `@description:ru` metadata:
   those are product features shown to Russian-speaking users, not repository language.
 - The user may write in Russian; reply in the user's language, but write into the repository in English.
+- Russian UI copy uses informal singular address, singular imperatives and short, conversational
+  sentences. Button labels can use neutral infinitives. Apply this to both userscripts.
 
 ## Commits and authorship
 
