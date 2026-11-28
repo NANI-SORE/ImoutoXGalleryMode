@@ -1153,10 +1153,205 @@ test('artist discovery clicks the native Posts tab when opened from Media, then 
   assert.equal(h.calls.length, 1);
 });
 
+for (const start of ['Posts', 'Media', 'unmounted tabs', 'unlinked menu', 'ignored menu click', 'ignored All click']) test(`artist discovery selects All from ${start} in the Relay layout`, async () => {
+  const h = harness();
+  h.ctx.location.pathname = start === 'Media' ? '/artist/media' : '/artist';
+  h.ctx.location.href = 'https://x.com/artist#gallery';
+  let menuOpen = false, selected = start !== 'Media', mounted = start !== 'unmounted tabs';
+  let menuClicks = 0, allClicks = 0;
+  const posts = node(), replies = node(), all = node();
+  posts.id = 'posts-trigger';
+  posts.getAttribute = key => ({ 'aria-selected': String(selected), 'aria-haspopup': 'menu', 'aria-expanded': String(menuOpen), 'aria-controls': start === 'unlinked menu' ? null : 'posts-menu' })[key] || null;
+  posts.click = () => {
+    if (++menuClicks === 1 && start === 'ignored menu click') return;
+    if (selected) menuOpen = !menuOpen; else selected = true;
+  };
+  replies.getAttribute = key => key === 'href' ? '/Artist/with_replies' : 'false';
+  all.getAttribute = key => key === 'role' ? 'menuitemradio' : null;
+  all.click = () => {
+    if (++allClicks === 1 && start === 'ignored All click') return;
+    h.ctx.location.pathname = '/Artist/all';
+    menuOpen = false;
+    h.responses.push(new Response(JSON.stringify(profilePage([raw('native')]))));
+    h.window.fetch('https://api.x.com/graphql/live-profile/UserTweets', {
+      method: 'POST',
+      body: JSON.stringify({ variables: { screenName: 'Artist', count: 20 } }),
+    });
+  };
+  const tablist = { querySelectorAll: selector => selector === 'a[role="tab"][href]' ? [replies] : [posts, replies] };
+  const menu = {
+    getAttribute: key => key === 'aria-labelledby' ? 'posts-trigger' : null,
+    querySelector: selector => selector === '[role="menuitemradio"]' ? all : null,
+  };
+  const unrelatedMenu = {
+    getAttribute: () => 'other-trigger',
+    querySelector: () => ({ click() { assert.fail('must not activate another menu'); } }),
+  };
+  h.document.querySelectorAll = selector => {
+    if (selector.includes('[role="tablist"]')) return mounted ? [tablist] : [];
+    if (selector === '[role="menu"][aria-labelledby]') return menuOpen ? [unrelatedMenu, menu] : [unrelatedMenu];
+    return [];
+  };
+  h.document.getElementById = id => id === 'posts-menu' && menuOpen ? menu : null;
+  h.HomeFeed.install();
+  const pending = h.HomeFeed.template('artist', new AbortController().signal, 'artist-id', 'artist').catch(error => error);
+  await h.flush();
+  mounted = true;
+  for (let i = 0; i < 41; i++) await h.flush();
+  const result = await pending;
+  assert.equal(result.url, 'https://api.x.com/graphql/live-profile/UserTweets', result.message);
+  assert.equal(h.ctx.location.pathname, '/Artist/all');
+  assert.equal(h.calls.length, 1);
+  assert.equal(menuOpen, false);
+});
+
+test('artist feed matches Relay screenName requests and preserves their options during pagination', async () => {
+  const h = harness();
+  h.ctx.location.pathname = '/artist/all';
+  h.ctx.location.href = 'https://x.com/artist/all';
+  h.HomeFeed.install();
+  const url = 'https://api.x.com/graphql/live-profile/UserTweets';
+  h.responses.push(new Response(JSON.stringify(profilePage([raw('native')]))));
+  await h.window.fetch(url, {
+    method: 'POST',
+    body: JSON.stringify({ variables: { screenName: 'Artist', count: 20 }, features: { live: true } }),
+  });
+  await tick();
+  await tick();
+  assert.ok(h.HomeFeed.templates.has('artist'), 'the native profile feed must be captured');
+  h.responses.push(new Response(JSON.stringify({
+    data: { user_result_by_screen_name: { result: {
+      profile_with_replies_timeline_v2: { timeline: page([raw('next-post')], 'after-next').data.home.home_timeline_urt },
+    } } },
+  })));
+  const result = await h.HomeFeed.page('artist', 'next', new AbortController().signal, 'artist-id', [], 'artist');
+  assert.equal(result.tweets[0].id, 'next-post');
+  assert.equal(result.cursor, 'after-next');
+  assert.equal(h.calls[1][0], url);
+  const payload = JSON.parse(h.calls[1][1].body);
+  assert.equal(payload.variables.screenName, 'Artist');
+  assert.equal(payload.variables.cursor, 'next');
+  assert.equal(payload.features.live, true);
+});
+
+test('Relay resource recovery rejects other profiles and conflicting IDs without exposing screen names', () => {
+  const h = harness();
+  h.ctx.location.pathname = '/PrivateArtist';
+  h.ctx.location.href = 'https://x.com/PrivateArtist';
+  const record = (variables, startTime) => {
+    const entry = recordedArtist();
+    const url = new URL(entry.name);
+    url.searchParams.set('variables', JSON.stringify(variables));
+    return { ...entry, name: url.href, startTime };
+  };
+  const matching = record({ screenName: 'PrivateArtist', count: 20 }, 100);
+  resourceTiming(h, [
+    matching,
+    record({ screenName: 'OtherArtist', count: 20 }, 110),
+    record({ screenName: 'PrivateArtist', userId: 'wrong-id', count: 20 }, 120),
+  ]);
+  h.HomeFeed.install();
+  assert.equal(h.HomeFeed.recoverTemplate('artist', 'artist-id'), null);
+  assert.equal(h.HomeFeed.recoverTemplate('artist', 'artist-id', 'PRIVATEARTIST').url, matching.name);
+  assert.doesNotMatch(h.FeedDiagnostics.report(), /PrivateArtist|OtherArtist|wrong-id|artist-id/);
+  h.document.cookie = 'twid=u2; ct0=new-session';
+  assert.equal(h.HomeFeed.recoverTemplate('artist', 'artist-id', 'PrivateArtist'), null);
+  assert.equal(h.HomeFeed.templates.size, 0);
+});
+
+test('aborting artist discovery closes the native menu it opened and sends no gallery request', async () => {
+  const h = harness(), control = new AbortController();
+  h.ctx.location.pathname = '/artist';
+  h.ctx.location.href = 'https://x.com/artist';
+  let menuOpen = false;
+  const posts = node(), replies = node();
+  posts.getAttribute = key => ({ 'aria-selected': 'true', 'aria-haspopup': 'menu', 'aria-expanded': String(menuOpen) })[key] || null;
+  posts.click = () => { menuOpen = !menuOpen; };
+  replies.getAttribute = key => key === 'href' ? '/artist/with_replies' : 'false';
+  const tablist = { querySelectorAll: selector => selector === 'a[role="tab"][href]' ? [replies] : [posts, replies] };
+  h.document.querySelectorAll = selector => selector.includes('[role="tablist"]') ? [tablist] : [];
+  h.HomeFeed.install();
+  const pending = h.HomeFeed.template('artist', control.signal, 'artist-id', 'artist');
+  assert.equal(menuOpen, true);
+  control.abort();
+  await assert.rejects(pending, error => error.name === 'AbortError');
+  assert.equal(menuOpen, false);
+  assert.equal(h.timers.size, 0);
+  assert.equal(h.calls.length, 0);
+});
+
+test('unresponsive artist controls have bounded retries and export only technical activation state', async () => {
+  const h = harness();
+  h.ctx.location.pathname = '/PrivateArtist';
+  h.ctx.location.href = 'https://x.com/PrivateArtist#gallery';
+  const posts = node(), replies = node();
+  posts.id = 'PRIVATE_TRIGGER_ID';
+  posts.textContent = 'PRIVATE_VISIBLE_LABEL';
+  posts.getAttribute = key => ({
+    'aria-selected': 'true', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
+    'aria-controls': 'PRIVATE_MENU_ID',
+  })[key] || null;
+  let clicks = 0;
+  posts.click = () => { clicks++; };
+  replies.getAttribute = key => key === 'href' ? '/PrivateArtist/with_replies' : 'false';
+  const tablist = { querySelectorAll: selector => selector === 'a[role="tab"][href]' ? [replies] : [posts, replies] };
+  h.document.querySelectorAll = selector => selector.includes('[role="tablist"]') ? [tablist] : [];
+  h.document.getElementById = () => null;
+  h.HomeFeed.install();
+  const pending = h.HomeFeed.template('artist', new AbortController().signal, 'private-id', 'PrivateArtist').catch(error => error);
+  for (let i = 0; i < 41; i++) await h.flush();
+  assert.equal((await pending).message, 'homeUnavailable');
+  assert.equal(clicks, 6);
+  assert.equal(h.calls.length, 0);
+  const reportText = h.FeedDiagnostics.report(), report = JSON.parse(reportText);
+  const controls = report.events.filter(event => event.event === 'discovery-controls');
+  assert.equal(controls[0].control, 'menu');
+  assert.equal(controls[0].selected, true);
+  assert.equal(controls[0].expanded, false);
+  assert.equal(controls[0].menuFound, false);
+  assert.equal(controls[0].menuItemFound, false);
+  assert.equal(controls.at(-1).activationAttempts, 6);
+  assert.equal(report.events.filter(event => event.event === 'discovery-action' && event.action === 'open-menu').length, 6);
+  assert.doesNotMatch(reportText, /PrivateArtist|private-id|PRIVATE_TRIGGER_ID|PRIVATE_VISIBLE_LABEL|PRIVATE_MENU_ID/);
+});
+
+test('late-mounted cached artist feeds scroll their current container and restore its position', async () => {
+  const h = harness();
+  h.ctx.location.pathname = '/artist/all';
+  h.ctx.location.href = 'https://x.com/artist/all#gallery';
+  let mounted = false, scrollTop = 23;
+  const tab = node();
+  tab.getAttribute = key => key === 'href' ? '/artist/all' : 'true';
+  tab.click = () => {};
+  h.document.querySelectorAll = () => mounted ? [{ querySelectorAll: () => [tab] }] : [];
+  const scroller = {
+    isConnected: true, scrollHeight: 1000, clientHeight: 100, parentElement: null,
+    get scrollTop() { return scrollTop; },
+    set scrollTop(value) {
+      scrollTop = value;
+      if (value === this.scrollHeight) {
+        h.responses.push(new Response(JSON.stringify(profilePage([raw('native')]))));
+        h.window.fetch(recordedArtist().name);
+      }
+    },
+  };
+  h.document.querySelector = () => mounted ? { parentElement: scroller } : null;
+  h.HomeFeed.install();
+  const pending = h.HomeFeed.template('artist', new AbortController().signal, 'artist').catch(error => error);
+  for (let i = 0; i < 17; i++) await h.flush();
+  mounted = true;
+  for (let i = 0; i < 41; i++) await h.flush();
+  const result = await pending;
+  assert.equal(result.url, recordedArtist().name, result.message);
+  assert.equal(h.calls.length, 1);
+  assert.equal(scrollTop, 23);
+  assert.equal(h.document.scrollingElement.scrollTop, 10);
+});
+
 test('artist gallery loads text and repost cards in native order and passes the profile ID without altering home mode', async () => {
   const h = harness();
   h.g.isHome = false;
-  h.g.user = { id: 'artist' };
+  h.g.user = { id: 'artist', screenName: 'Artist' };
   h.settings.source = 'feed';
   h.settings.sort = 'recent';
   const text = raw('text');
@@ -1174,6 +1369,7 @@ test('artist gallery loads text and repost cards in native order and passes the 
   assert.equal(h.g.error, undefined);
   assert.equal(args[0], 'artist');
   assert.equal(args[3], 'artist');
+  assert.equal(args[5], 'Artist');
   assert.deepEqual(
     Array.from(h.g.items, x => x.tweet.id),
     ['text', 'original'],

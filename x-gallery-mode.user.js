@@ -2,7 +2,7 @@
 // @name         X Gallery Mode
 // @name:ru      X Галерея
 // @namespace    imouto.x-gallery-mode
-// @version      1.21.5
+// @version      1.22.0
 // @description  Fullscreen X/Twitter gallery for profiles and For you / Following feeds: photos, videos, text and quotes, likes, zoom/pan, keyboard controls, original downloads, clipboard copying and saved artist progress.
 // @description:ru  Полноэкранная галерея профилей и лент X/Twitter: фото, видео, текст и цитаты, лайки, масштабирование, горячие клавиши, скачивание оригиналов, копирование изображений и ссылок, сохранение позиции у авторов.
 // @author       ImoutoChan, NaniDeagle
@@ -27,6 +27,23 @@
 
 /*
   Changelog
+
+  1.22.0 — 2026-11-28
+    • Stitch a photo-only post into one horizontal PNG from its first displayed attachment's badge.
+      View, zoom, copy or save the result; groups containing videos or GIFs have no stitch action.
+
+  1.21.8 — 2026-11-28
+    • Retry unacknowledged artist-feed menu actions within the existing discovery timeout.
+    • Report redacted native-control states and activation attempts in feed diagnostics.
+
+  1.21.7 — 2026-11-28
+    • Discover artist feeds through the new Posts → All menu as well as legacy profile tabs.
+    • Match Relay feed requests by screen name while preserving profile and viewer isolation.
+    • Wait for native profile controls to mount instead of failing immediately.
+
+  1.21.6 — 2026-11-28
+    • Show quoted media at full width with its original aspect ratio and sharper images.
+    • Play quoted videos and GIFs on hover or selection, with seeking and shared sound controls.
 
   1.21.5 — 2026-11-28
     • Isolate saved progress and like state by signed-in viewer, including delegated accounts.
@@ -390,7 +407,7 @@
 
   // Shown in the About dialog. VERSION and UPDATED must match @version and the newest changelog entry;
   // tests/gallery.test.js fails when they drift apart.
-  const VERSION = '1.21.5';
+  const VERSION = '1.22.0';
   const UPDATED = '2026-11-28';
   const REPO_URL = 'https://github.com/ImoutoChan/ImoutoXGalleryMode';
   const LOGO = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz48c3ZnIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDMxLjM0IDI3LjI3Ij48ZGVmcz48c3R5bGU+LmR7ZmlsbDojZmZmO30uZXtmaWxsOiMyMzFmMjA7fTwvc3R5bGU+PC9kZWZzPjxnIGlkPSJhIi8+PGcgaWQ9ImIiPjxnIGlkPSJjIj48Zz48cGF0aCBjbGFzcz0iZSIgZD0iTTE5Ljk2LC44MmgwYy0xLjY2LC42LTMuMjMsMS42LTQuNDQsMi44NmgwYy0uOTYtMS4yMy0yLjQyLTIuMi00LjA0LTIuODRoMEM2LjA2LTEuNjYtMS43NywxLjU4LC4zNiw5LjR2LjAzYy41NiwxLjc4LDEuODQsNC4yOCw0LjE3LDZ2MGgwYzMuMTksMi4zMywxMC4zMiw4LjksMTEuMDgsMTEuODNoMGMuODEtMy4yNyw2LjcyLTcuMjgsMTEuMDctMTEuNTZoMGMyLjA0LTIsMy43My00LjA4LDQuMzYtNi4yMUMzMi44MSwyLjQ3LDI2LjAzLTEuOTEsMTkuOTYsLjgyWiIvPjxwYXRoIGNsYXNzPSJkIiBkPSJNMTkuOTcsLjgyYy0xLjY3LC42LTMuMjMsMS42LTQuNDUsMi44Ni0uOTYtMS4yMi0yLjQxLTIuMi00LjA0LTIuODNDNi4wNS0xLjY3LTEuNzcsMS41OCwuMzYsOS40YzAsLjAxLDAsLjAyLDAsLjAyLC41NywxLjc4LDEuODUsNC4yOCw0LjE4LDYuMDEsMS41OSwxLjE3LDQuMTgsMy4zOSw2LjQ2LDUuNjksMi4yNywyLjMsNC4yNSw0LjY4LDQuNjMsNi4xNCwuNC0xLjY0LDIuMDgtMy40Niw0LjItNS40LDIuMTMtMS45NSw0LjctNC4wMiw2Ljg3LTYuMTYsMi4wNi0yLjAxLDMuNzMtNC4wOCw0LjM3LTYuMkMzMi44MSwyLjQ3LDI2LjA0LTEuOTEsMTkuOTcsLjgyWm0tLjMsMS41MmMuMTMsLjEsMS45NCwxLjg3LDMuMjIsNi44NS0uNjgsMS4wOC0yLjA2LDMuMTItMi43Niw0LjE1LDEuMzUtMi40Mi0zLjktOC42Ni0zLjktOC42NiwxLTEuMDUsMi4wNy0xLjgzLDMuNDQtMi4zM1ptLTcuNzcsLjA3YzEuMjksLjUyLDIuMTgsMS4xOSwyLjk0LDIuMTgsMCwwLTQuODQsNS4xNS00Ljg5LDcuNDItLjY3LTEuMDctMS4wOS0xLjUyLTEuNzEtMi43NiwuNTEtMS43NCwxLjk3LTUuNTUsMy42Ny02Ljg0Wm0tMS45Ni0uOTJjLS4zLC4xMi0yLjMsMS4wMS01LjQsMy4zNkMxLjc0LDYuOTksMS4zMiw3LjUsMS4yNCw3Ljc5LC40MiwyLjI3LDYuMjcsMCw5Ljk0LDEuNVpNMS44NCw5LjY5Yy4wOS0uMywuNTctMS44NCwzLjQzLTQsMy4yNy0yLjUsNS41MS0zLjU3LDUuNTktMy42LTEuODEsMS4zNy0zLjAzLDQuOTMtMy41OCw2Ljc5LS40MSwxLjA1LTEuNTgsMi43Mi0yLjE0LDUuMzYtMS45My0xLjQ0LTIuODItMy4wNi0zLjMtNC41NFptMTMuMTEsMTQuOTFjLS42MS0yLjQzLTguOTUtOS41MS04Ljk1LTkuNTEsLjU4LTIuNzIsMS4zLTMuMTQsMS43MS00LjM0LDIuNjEsNC43Nyw3LjEyLDkuNjgsNy4yNCwxMy44NFptLTQuMzQtMTEuMzVjLjA1LTIuMzYsNC45Mi03Ljg0LDQuOTItNy44NCwxLjc0LDIuNzUsMi42OSw0LjAyLDMuMyw1LjI5LDIuMjcsNC43OC0xLjYyLDQuMzctMi45NywxMi43LTEuMDItMy41Ny0zLjEyLTYuMTgtNS4yNC0xMC4xNVptNS45OCwxMS4xMWMxLjUyLTcuNTcsNC4yNy05Ljk3LDYuODItMTQuMjcsMS4wMywxLjcyLDEuNCwyLjk5LDEuODgsNS4zLTMuNTcsMy41NS04LjA1LDYuMjYtOC43LDguOTdabTkuNTctOS43N2MtLjQ3LTIuMzEtMS4wOC0zLjkxLTIuMTEtNS42NC0xLjItNC42NS0zLjA0LTYuNC0zLjM3LTYuNjgsMy4zNywxLjk1LDcuNzksNC4xMyw5LjA3LDcuMTctLjUyLDEuNzYtMS45MSwzLjQ5LTMuNTksNS4xNVptMy45Ni02LjQyYy0xLjI2LTIuOTktNS40OS00LjcxLTguODItNi42NCw0LjYyLTEuOTgsOS41NCwyLjA3LDguODIsNi42NFoiLz48cGF0aCBjbGFzcz0iZCIgZD0iTTE1LjMyLDYuMjRjMCwxLjM3LS44NywyLjY1LTEuMDYsMy4wMS0zLjIyLDQuNDgtLjYsNy4xMiwxLjA1LDExLjE5LDUuMDctOC44MSwyLjMxLTYuNTQsMC0xNC4yWm0uMDgsNy40OWMtLjQ4LC45Mi0uNjksMi4xNi0uNjYsMy4zNy0uOTMtMS45My0xLjczLTMuNTEtLjA1LTUuODgsLjEzLS4yNCwuNjktMS4wNywuNjktMS45NiwxLjM5LDQuNjEsMi45OCwzLjc3LC41OCw4LjE3LC4xMS0xLjM1LS4wOC0yLjc2LS41Ni0zLjdaIi8+PC9nPjwvZz48L2c+PC9zdmc+';
@@ -409,6 +426,7 @@
       homeRequestMissing: 'A native feed request was found, but its recorded URL has no request parameters. Open ? → Copy diagnostics and send the report.',
       items: 'items', text: 'Text', textToggle: 'Show card captions (T)', quote: 'Quoted post', quoteUnavailable: 'Quoted post unavailable',
       showMore: 'Show more', showLess: 'Show less', collapsePost: 'Collapse this post’s media', expandPost: 'Expand this post’s media',
+      stitch: 'Stitch all photos', stitching: 'Stitching photos…', stitched: 'Stitched photos', stitchFailed: 'Could not stitch photos. Please try again.',
       textPost: 'Text post',
       home: 'Home', forYou: 'For you', following: 'Following', refresh: 'Refresh feed',
       homeHint: 'Posts from this feed, in feed order. Reading progress is not saved.',
@@ -471,6 +489,7 @@
       homeRequestMissing: 'Запрос ленты найден, но в сохранённом URL нет его параметров. Открой ? → Скопировать диагностику и отправь отчёт.',
       items: 'элементов', text: 'Текст', textToggle: 'Показывать подписи карточек (T)', quote: 'Цитируемый пост', quoteUnavailable: 'Цитируемый пост недоступен',
       showMore: 'Показать ещё', showLess: 'Свернуть', collapsePost: 'Свернуть медиа этого поста', expandPost: 'Развернуть медиа этого поста',
+      stitch: 'Объединить все фото', stitching: 'Объединение фото…', stitched: 'Объединённые фото', stitchFailed: 'Не удалось объединить фото. Попробуй ещё раз.',
       textPost: 'Текстовый пост',
       home: 'Главная', forYou: 'Для вас', following: 'Подписки', refresh: 'Обновить ленту',
       homeHint: 'Посты в порядке ленты. Позиция просмотра не сохраняется.',
@@ -698,6 +717,7 @@
     minus: '<svg viewBox="0 0 24 24"><path d="M5 11h14v2H5z"/></svg>',
     plus: '<svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5z"/></svg>',
     copies: '<svg viewBox="0 0 24 24"><path d="M4 4h11v2H6v9H4V4zm4 4h12v12H8V8zm2 2v8h8v-8h-8z"/></svg>',
+    stitch: '<svg viewBox="0 0 24 24"><path d="M4 2h16v8h-2V4H6v6H4V2zm0 12h2v6h12v-6h2v8H4v-8zm7-7h2v4h4v2h-4v4h-2v-4H7v-2h4V7z"/></svg>',
     columns: '<svg viewBox="0 0 24 24"><path d="M3 4h4v16H3V4zm7 0h4v16h-4V4zm7 0h4v16h-4V4z"/></svg>',
     masonry: '<svg viewBox="0 0 24 24"><path d="M3 3h8v11H3V3zm2 2v7h4V5H5zm8-2h8v6h-8V3zm2 2v2h4V5h-4zM3 16h8v5H3v-5zm2 2v1h4v-1H5zm8-7h8v10h-8V11zm2 2v6h4v-6h-4z"/></svg>',
     rows: '<svg viewBox="0 0 24 24"><path d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm8-2h8v8h-8v-8zm2 2v4h4v-4h-4z"/></svg>',
@@ -1075,13 +1095,30 @@
     return null;
   }
 
+  function profileLinkPath(link) {
+    try {
+      const href = link.getAttribute('href');
+      if (!href) return null;
+      const url = new URL(href, location.href);
+      return url.origin === new URL(location.href).origin ? url.pathname.replace(/\/$/, '').toLowerCase() : null;
+    } catch { return null; }
+  }
+
   function nativeArtistTabs() {
     const profile = location.pathname.split('/')[1];
     if (!/^[A-Za-z0-9_]{1,15}$/.test(profile || '') || /^(home|explore|notifications|messages|i)$/i.test(profile)) return null;
+    const path = `/${profile.toLowerCase()}`;
     for (const tablist of document.querySelectorAll('main [role="tablist"], [data-testid="primaryColumn"] [role="tablist"]')) {
-      const tab = [...tablist.querySelectorAll('a[role="tab"][href]')].find(tab =>
-        !tab.classList.contains('xg-tab') && tab.getAttribute('href').split(/[?#]/, 1)[0].replace(/\/$/, '').toLowerCase() === `/${profile.toLowerCase()}`);
+      const links = [...tablist.querySelectorAll('a[role="tab"][href]')].filter(tab => !tab.classList.contains('xg-tab'));
+      const tab = links.find(tab => profileLinkPath(tab) === `${path}/all`) || links.find(tab => profileLinkPath(tab) === path);
       if (tab) return { tabs: [tab], feed: tab.getAttribute('aria-selected') === 'true' ? 'artist' : null };
+      // Relay renders Posts as a menu button; its All item opens the native UserTweets feed.
+      const posts = [...tablist.querySelectorAll('[role="tab"]')].filter(tab => !tab.classList.contains('xg-tab'))[0];
+      if (posts?.getAttribute('aria-haspopup') === 'menu' && links.some(tab =>
+        [`${path}/with_replies`, `${path}/reposts`, `${path}/media`].includes(profileLinkPath(tab)))) {
+        return { tabs: [posts], menuPath: `${path}/all`,
+          feed: location.pathname.replace(/\/$/, '').toLowerCase() === `${path}/all` && posts.getAttribute('aria-selected') === 'true' ? 'artist' : null };
+      }
     }
     return null;
   }
@@ -1164,14 +1201,16 @@
       beforeDocumentReady attempt seenTweetIdsCount filters replies videos duplicates columns loadedItems
       receivedPosts repeatedPosts newPosts addedItems visibleAdded totalItems visibleItems hasNextCursor cursorChanged
       repeatedCursor emptyPages recentVisibleAdded paused ended pages tweetResults normalized missingLegacy unresolvedReposts
-      promoted unsupportedItems <redacted> <field> <id>`.split(/\s+/)),
+      promoted unsupportedItems control selected expanded menuFound menuItemFound activationAttempts action
+      <redacted> <field> <id>`.split(/\s+/)),
     safeWords: new Set(`for-you following artist all threads none GET POST fetch xhr xmlhttprequest resource-timing
       http-error missing-parameters invalid-parameters other-profile unreadable-request unsupported-response cursor sparse
       Error ApiError TypeError ReferenceError SyntaxError AbortError TimeoutError NetworkError
       resource-rate-limit resource-home-request template-recovered template-rejected template-accepted native-request
       request-schema native-response response-not-json response-schema native-rate-limit request-not-recognized-as-home
       feed-not-associated request-template native-observer-or-network-error xhr-observer-error native-network-error
-      observer-installed template-cache-hit discovery-start discovery-scroll discovery-timeout gallery-request
+      observer-installed template-cache-hit discovery-start discovery-controls discovery-action discovery-scroll discovery-timeout gallery-request
+      menu tab select-tab open-menu select-all
       gallery-response page-parse-failed unresolved-repost-schema page-parsed gallery-error gallery-load-start grid-added
       pagination-paused null [redacted] [budget] [number] [boolean] [undefined] [object] <redacted> <field> <id>`
       .split(/\s+/).concat(['[other API read]', '[not a feed read]', '[no numeric code]'])),
@@ -1295,10 +1334,13 @@
       : /\/(?:HomeTimeline|ForYou\w*)$/i.test(url.pathname) ? 'for-you' : null;
   }
 
-  function matchesArtistTemplate(template, userId) {
+  function matchesArtistTemplate(template, userId, screenName = null) {
     try {
       const variables = template?.payload?.variables || JSON.parse(new URL(template.url).searchParams.get('variables'));
-      return typeof variables?.userId === 'string' && variables.userId === String(userId);
+      if (!variables || typeof variables !== 'object') return false;
+      if ('userId' in variables) return typeof variables.userId === 'string' && variables.userId === String(userId);
+      return typeof screenName === 'string' && /^[A-Za-z0-9_]{1,15}$/.test(screenName)
+        && typeof variables.screenName === 'string' && variables.screenName.toLowerCase() === screenName.toLowerCase();
     } catch { return false; }
   }
 
@@ -1409,7 +1451,7 @@
       }
       return key;
     },
-    recoverTemplate(feed, userId = null) {
+    recoverTemplate(feed, userId = null, screenName = null) {
       // A late-injected script (or a cached native fetch reference) can miss the initial request.
       // Resource Timing retains GET query parameters, but cannot recover a POST body or response.
       this.syncAccount();
@@ -1448,7 +1490,7 @@
           } catch { reason = 'invalid-parameters'; }
         }
         const key = `${entry.startTime}|${entry.name}`;
-        if (template && feed === 'artist' && !matchesArtistTemplate(template, userId)) { template = null; reason = 'other-profile'; }
+        if (template && feed === 'artist' && !matchesArtistTemplate(template, userId, screenName)) { template = null; reason = 'other-profile'; }
         if (!this.reportedResources.has(key)) {
           this.reportedResources.add(key);
           if (this.reportedResources.size > 60) this.reportedResources.delete(this.reportedResources.values().next().value);
@@ -1593,30 +1635,21 @@
       const retryAt = this.cooldowns.get(feed) || 0;
       if (retryAt > Date.now()) throw new ApiError('rate-limited', { status: 429, retryAt });
     },
-    async template(feed, signal, userId = null) {
+    async template(feed, signal, userId = null, screenName = null) {
       signal.throwIfAborted();
       const account = this.syncAccount();
       this.checkCooldown(feed);
-      const matches = template => template && (feed !== 'artist' || matchesArtistTemplate(template, userId));
+      const matches = template => template && (feed !== 'artist' || matchesArtistTemplate(template, userId, screenName));
       if (matches(this.templates.get(feed))) { FeedDiagnostics.record('template-cache-hit', { feed }); return this.templates.get(feed); }
-      const recovered = this.recoverTemplate(feed, userId);
+      const recovered = this.recoverTemplate(feed, userId, screenName);
       if (recovered) return recovered;
       this.failures.delete(feed);
       const nativeTabs = () => feed === 'artist' ? nativeArtistTabs() : nativeHomeTabs();
       FeedDiagnostics.record('discovery-start', { feed, nativeTabs: Boolean(nativeTabs()) });
-      const native = nativeTabs();
-      if (!native) throw new ApiError(T.homeUnavailable);
-      const target = native.tabs[feed === 'following' ? 1 : 0];
-      // Clicking the real tab lets X supply its current endpoint, providers and Following options.
-      target.click();
-      let scroller = document.scrollingElement, previous = scroller?.scrollTop || 0;
-      const firstPost = document.querySelector('main article, [data-testid="primaryColumn"] article');
-      for (let parent = firstPost?.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
-        if (parent.scrollHeight > parent.clientHeight + 100 && /auto|scroll/.test(getComputedStyle(parent).overflowY)) {
-          scroller = parent; previous = parent.scrollTop; break;
-        }
-      }
-      let moved = false;
+      const profile = location.pathname.split('/')[1]?.toLowerCase();
+      let menuTrigger = null, activated = false, activationAttempts = 0, nextActivationAttempt = 0, lastControls = null;
+      const scrollPositions = new Map();
+      let scrollAttempts = 0, nextScrollAttempt = 3;
       try {
         for (let attempt = 0; attempt < 40; attempt++) {
           signal.throwIfAborted();
@@ -1624,17 +1657,64 @@
           this.checkCooldown(feed);
           if (this.failures.has(feed)) throw new ApiError(this.failures.get(feed));
           if (feed !== 'artist' && !/^\/home\/?$/.test(location.pathname)) throw new ApiError(T.homeUnavailable);
+          if (feed === 'artist' && location.pathname.split('/')[1]?.toLowerCase() !== profile) throw new ApiError(T.requestCancelled);
           const current = nativeTabs();
-          if (current?.feed === feed && matches(this.templates.get(feed))) return this.templates.get(feed);
+          if (matches(this.templates.get(feed))) return this.templates.get(feed);
+          // Let native controls mount, then use X's own navigation and request options.
+          if (current && !activated) {
+            const target = current.tabs[feed === 'following' ? 1 : 0];
+            if (current.menuPath) {
+              const menuId = target.getAttribute('aria-controls');
+              // The combined tab/trigger can overwrite aria-controls; the popup still names its trigger.
+              const menu = (menuId ? document.getElementById(menuId) : null) || (target.id
+                ? [...document.querySelectorAll('[role="menu"][aria-labelledby]')].find(menu =>
+                  (menu.getAttribute('aria-labelledby') || '').split(/\s+/).includes(target.id)) : null);
+              // Signed-in Relay menus use radio items without hrefs, ordered All / Posts / Highlights.
+              // Scope positional selection to this Posts button's own menu, independent of language.
+              const all = menu?.querySelector('[role="menuitemradio"]')
+                || [...document.querySelectorAll('[role="menu"] a[href]')].find(link => profileLinkPath(link) === current.menuPath);
+              const selected = target.getAttribute('aria-selected') === 'true';
+              const expanded = target.getAttribute('aria-expanded') === 'true';
+              const controls = { feed, control: 'menu', selected, expanded, menuFound: Boolean(menu), menuItemFound: Boolean(all), activationAttempts };
+              const controlsKey = JSON.stringify(controls);
+              if (controlsKey !== lastControls) {
+                FeedDiagnostics.record('discovery-controls', { ...controls, attempt }); lastControls = controlsKey;
+              }
+              if (current.feed === feed) activated = true;
+              else if (activationAttempts < 6 && attempt >= nextActivationAttempt && (all || (!menu && !expanded))) {
+                // A click can precede hydration or be consumed by the native menu's pointer state.
+                // Wait for observed menu/route state instead of treating dispatch as success.
+                activationAttempts++; nextActivationAttempt = attempt + 3;
+                FeedDiagnostics.record('discovery-action', { feed, action: all ? 'select-all' : selected ? 'open-menu' : 'select-tab', activationAttempts, attempt });
+                if (all) all.click();
+                else { menuTrigger = target; target.click(); }
+              }
+            } else {
+              FeedDiagnostics.record('discovery-controls', { feed, control: 'tab', selected: current.feed === feed, attempt });
+              target.click(); activated = true;
+            }
+          }
           // Some X clients keep their own fetch reference, so also notice newly completed GETs.
           if (attempt % 4 === 0 || attempt === 39) {
-            const recovered = this.recoverTemplate(feed, userId);
+            const recovered = this.recoverTemplate(feed, userId, screenName);
             if (recovered) return recovered;
           }
           // A selected/cached native tab may not refetch until it reaches the next page.
-          if ((attempt === 3 || attempt === 15) && current?.feed === feed && scroller) {
-            FeedDiagnostics.record('discovery-scroll', { feed, attempt });
-            scroller.scrollTop = scroller.scrollHeight; moved = true;
+          if (scrollAttempts < 2 && attempt >= nextScrollAttempt && current?.feed === feed) {
+            // Navigation or delayed mounting can replace the native scroll container.
+            let scroller = document.scrollingElement;
+            const firstPost = document.querySelector('main article, [data-testid="primaryColumn"] article');
+            for (let parent = firstPost?.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+              if (parent.scrollHeight > parent.clientHeight + 100 && /auto|scroll/.test(getComputedStyle(parent).overflowY)) {
+                scroller = parent; break;
+              }
+            }
+            if (scroller) {
+              if (!scrollPositions.has(scroller)) scrollPositions.set(scroller, scroller.scrollTop || 0);
+              FeedDiagnostics.record('discovery-scroll', { feed, attempt });
+              scroller.scrollTop = scroller.scrollHeight;
+              scrollAttempts++; nextScrollAttempt = attempt + 12;
+            }
           }
           await new Promise((resolve, reject) => {
             const abort = () => { clearTimeout(timer); reject(signal.reason || new Error('Aborted')); };
@@ -1642,17 +1722,20 @@
             signal.addEventListener('abort', abort, { once: true });
           });
         }
-        FeedDiagnostics.record('discovery-timeout', { feed, activeFeed: nativeTabs()?.feed || null });
+        FeedDiagnostics.record('discovery-timeout', { feed, activeFeed: nativeTabs()?.feed || null, activationAttempts });
         throw new ApiError(this.missingResourceParameters.has(feed) ? T.homeRequestMissing : T.homeUnavailable);
-      } finally { if (moved && scroller?.isConnected) scroller.scrollTop = previous; }
+      } finally {
+        for (const [scroller, previous] of scrollPositions) if (scroller.isConnected) scroller.scrollTop = previous;
+        if (menuTrigger?.isConnected && menuTrigger.getAttribute('aria-expanded') === 'true') menuTrigger.click();
+      }
     },
-    async page(feed, cursor, signal, userId = null, seenTweetIds = []) {
+    async page(feed, cursor, signal, userId = null, seenTweetIds = [], screenName = null) {
       const account = this.syncAccount();
       const checkSession = () => {
         signal.throwIfAborted();
         if (account !== this.syncAccount()) throw new ApiError(T.requestCancelled);
       };
-      const template = await this.template(feed, signal, userId);
+      const template = await this.template(feed, signal, userId, screenName);
       checkSession();
       const request = homePageRequest(template, cursor, seenTweetIds);
       const requestId = ++FeedDiagnostics.sequence;
@@ -1774,7 +1857,8 @@
     if (!tr?.legacy && !tr?.details) return null;
     const legacy = tr.legacy || {}, details = tr.details || {};
     const user = tr.core?.user_results?.result;
-    const media = (tr.media_entities2 || legacy.extended_entities?.media || legacy.entities?.media || [])
+    const attachments = tr.media_entities2 || legacy.extended_entities?.media || legacy.entities?.media || [];
+    const media = attachments
       .map((m, i) => normalizeMedia(m, i + 1))
       .filter(Boolean);
     const screenName = user?.core?.screen_name || user?.legacy?.screen_name || '';
@@ -1799,6 +1883,7 @@
       authorName: user?.core?.name || user?.legacy?.name || screenName,
       avatar: user?.avatar?.image_url || user?.legacy?.profile_image_url_https || '',
       hasQuote, quote, quoteUrl, quoteLimited: depth >= 2 && Boolean(quoteResult),
+      mediaComplete: media.length === attachments.length,
       url: `https://x.com/${screenName || 'i'}/status/${id}`,
       isRetweet: Boolean(legacy.retweeted_status_result || tr.retweeted_status_result || tr.retweeted_tweet_results) || /^RT @/.test(details.full_text || legacy.full_text || ''),
       // X sends in_reply_to_* only on replies; conversation_id_str is the fallback should it stop doing so
@@ -1891,9 +1976,10 @@
       quoted = `<section class="xg-quoted-post" aria-label="${escapeHtml(T.quote)}">${quoted}</section>`;
     }
     const media = quote ? (tweet.media || []).slice(0, 4) : [];
-    const thumbnails = media.length ? `<div class="xg-quote-media" data-count="${media.length}">${media.map(m => {
-      const image = postLink(mediaUrl(m, 'small'));
-      return image ? `<a href="${escapeHtml(href || image)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(image)}" alt="${escapeHtml(m.kind === 'photo' ? T.photos : T.videos)}" loading="lazy">${m.kind !== 'photo' ? `<span>${ICONS.play}</span>` : ''}</a>` : '';
+    const thumbnails = media.length ? `<div class="xg-quote-media">${media.map((m, index) => {
+      const image = postLink(mediaUrl(m, 'large'));
+      const ratio = Number.isFinite(m.w) && m.w > 0 && Number.isFinite(m.h) && m.h > 0 ? `${m.w}/${m.h}` : '1/1';
+      return image ? `<a style="aspect-ratio:${ratio}" data-xg-quote-depth="${depth}" data-xg-quote-index="${index}" href="${escapeHtml(href || image)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(image)}" alt="${escapeHtml(m.kind === 'photo' ? T.photos : T.videos)}" loading="lazy">${m.kind !== 'photo' ? `<span class="xg-play-center" aria-hidden="true">${ICONS.play}</span><span class="xg-play">${ICONS.play}${m.kind === 'gif' ? 'GIF' : formatDuration(m.duration)}</span>` : ''}</a>` : '';
     }).join('')}</div>` : '';
     const repost = tweet.repostedBy ? `<div class="xg-repost-label">${ICONS.repost}<span>${escapeHtml(T.reposted)}${tweet.repostedBy.screenName ? ` · @${escapeHtml(tweet.repostedBy.screenName)}` : ''}</span></div>` : '';
     return `<div class="xg-post${quote ? ' xg-post-quote' : ''}">${repost}${header}${postBodyMarkup(tweet.text, { collapse, quote })}${thumbnails}${quoted}</div>`;
@@ -2358,7 +2444,7 @@
   const VARIANTS = [['small', 680], ['medium', 1200], ['large', 2048], ['orig', Infinity]];
   const VARIANT_RANK = Object.fromEntries(VARIANTS.map(([name], i) => [name, i]));
   // Image (or video poster) URL at a given size variant.
-  const mediaUrl = (media, variant) => `${media.base}?format=${media.ext}&name=${variant}`;
+  const mediaUrl = (media, variant) => media.objectUrl || `${media.base}?format=${media.ext}&name=${variant}`;
 
   function pickVariant(media, cssWidth) {
     const dpr = window.devicePixelRatio || 1;
@@ -2438,7 +2524,7 @@
     button?.classList.add('xg-busy');
 
     const viaBlob = async () => {
-      const blob = await (await fetch(url)).blob();
+      const blob = item.media.blob || await (await fetch(url)).blob();
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = name;
@@ -2447,7 +2533,7 @@
     };
 
     try {
-      if (GM.download) {
+      if (GM.download && !item.media.blob) {
         await new Promise((resolve, reject) => GM.download({ url, name, saveAs: false, onload: resolve, onerror: reject, ontimeout: reject }))
           .catch(viaBlob);
       } else {
@@ -2459,7 +2545,50 @@
     } finally { button?.classList.remove('xg-busy'); }
   }
 
+  async function stitchPhotos(media, isCurrent = () => true) {
+    if (media.length < 2 || !media.every(attachment => attachment.kind === 'photo')) throw new Error('Not a photo group');
+    const images = [];
+    let canvas;
+    try {
+      for (const attachment of media) {
+        if (!isCurrent()) return null;
+        const image = new Image();
+        images.push(image);
+        image.crossOrigin = 'anonymous';
+        image.src = mediaUrl(attachment, 'orig');
+        await image.decode();
+        if (!isCurrent()) return null;
+        if (!(image.naturalWidth > 0 && image.naturalHeight > 0)) throw new Error('Invalid photo dimensions');
+      }
+      const height = Math.max(...images.map(image => image.naturalHeight));
+      const widths = images.map(image => image.naturalWidth * height / image.naturalHeight);
+      const width = widths.reduce((sum, value) => sum + value, 0);
+      // Bound both the longest edge and the pixel allocation for unusually large originals.
+      const scale = Math.min(1, 16384 / width, 16384 / height, Math.sqrt(32_000_000 / (width * height)));
+      const w = Math.max(1, Math.floor(width * scale)), h = Math.max(1, Math.floor(height * scale));
+      canvas = el('canvas'); canvas.width = w; canvas.height = h;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Canvas unavailable');
+      context.imageSmoothingQuality = 'high';
+      let offset = 0, x = 0;
+      for (let i = 0; i < images.length; i++) {
+        offset += widths[i];
+        const right = Math.round(offset / width * w);
+        context.drawImage(images[i], x, 0, right - x, h);
+        x = right;
+      }
+      const blob = await new Promise((resolve, reject) => canvas.toBlob(result => {
+        if (result) resolve(result); else reject(new Error('Could not encode stitched PNG'));
+      }, 'image/png'));
+      return isCurrent() ? { blob, w, h } : null;
+    } finally {
+      for (const image of images) image.removeAttribute('src');
+      if (canvas) { canvas.width = 0; canvas.height = 0; }
+    }
+  }
+
   async function photoPng(media) {
+    if (media.blob) return media.blob;
     const image = new Image();
     image.crossOrigin = 'anonymous';
     image.src = mediaUrl(media, 'orig');
@@ -2610,7 +2739,7 @@ html.xg-lock { overflow: hidden !important; }
 .xg-card:hover .xg-img { filter: brightness(1.06); }
 .xg-count, .xg-play { position: absolute; display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 9999px;
   background: rgba(0,0,0,0.6); color: #fff; font-size: 12px; line-height: 16px; font-weight: 700; pointer-events: none; }
-.xg-count { top: 8px; right: 8px; }
+.xg-count { top: 8px; right: 8px; padding: 0; gap: 0; border: 1px solid rgba(255,255,255,.3); z-index: 2; }
 .xg-play { left: 8px; bottom: 8px; padding-left: 5px; }
 .xg-count svg, .xg-play svg { width: 14px; height: 14px; }
 .xg-play-center { position: absolute; right: 8px; top: 8px;
@@ -2785,12 +2914,11 @@ html.xg-lock { overflow: hidden !important; }
 .xg-post-quote { font-size: 14px; line-height: 20px; }
 .xg-post-quote .xg-author-avatar { width: 26px; height: 26px; }
 .xg-quote-unavailable { color: var(--xg-text2); font-size: 14px; }
-.xg-quote-media { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 3px; margin-top: 10px; border-radius: 9px; overflow: hidden; }
-.xg-quote-media[data-count="1"] { grid-template-columns: 1fr; }
-.xg-quote-media a { position: relative; display: block; height: 110px; background: var(--xg-surface2); }
-.xg-quote-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.xg-quote-media span { position: absolute; inset: 0; display: grid; place-items: center; color: white; background: rgba(0,0,0,.15); }
-.xg-quote-media svg { width: 28px; height: 28px; }
+.xg-quote-media { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; margin-top: 10px; border-radius: 9px; overflow: hidden; }
+.xg-quote-media > a { position: relative; display: block; width: 100%; aspect-ratio: 1; overflow: hidden; background: var(--xg-surface2); }
+.xg-quote-media img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+.xg-quote-media .xg-preview { object-fit: contain; }
+.xg-quote-media > a:focus-visible { outline: 2px solid var(--xg-accent); outline-offset: -2px; }
 .xg-card-text { display: none; flex: none; position: relative; height: ${CARD_TEXT_HEIGHT}px; padding: 3px 10px; font-size: 13px; line-height: 18px; color: var(--xg-text); z-index: 3; }
 .xg-card-text-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .xg-card-text-panel { position: absolute; bottom: 0; left: 0; right: 0; height: var(--xg-caption-height, ${CARD_TEXT_HEIGHT}px); box-sizing: border-box; padding: 3px 10px; background: var(--xg-surface); opacity: 0; overflow: hidden; pointer-events: none; transition: height .18s ease, opacity .14s ease, box-shadow .18s ease; }
@@ -2808,8 +2936,10 @@ html.xg-lock { overflow: hidden !important; }
 .xg-feed-repost svg { width: 11px; height: 11px; }
 .xg-show-text .xg-card-text { display: block; }
 .xg-media, .xg-meta { flex-shrink: 0; }
-button.xg-count { border: 1px solid rgba(255,255,255,.3); cursor: pointer; pointer-events: auto; z-index: 2; }
-button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9); outline: 2px solid var(--xg-accent); outline-offset: 1px; }
+.xg-count button { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border: 0; border-radius: inherit; background: transparent; color: inherit; font: inherit; cursor: pointer; pointer-events: auto; }
+.xg-count .xg-stitch { border-left: 1px solid rgba(255,255,255,.3); border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.xg-count button:hover, .xg-count button:focus-visible { background: rgba(0,0,0,.9); outline: 2px solid var(--xg-accent); outline-offset: 1px; }
+.xg-count button:disabled { opacity: .5; cursor: progress; }
 .xg-quote-indicator { position: absolute; top: calc(var(--xg-img-h) - 32px); right: 8px; z-index: 1; display: flex; padding: 4px; border-radius: 50%; background: rgba(0,0,0,.7); color: #fff; pointer-events: none; }
 .xg-quote-indicator svg { width: 17px; height: 17px; }
 .xg-text-surface { flex: 1; height: auto; min-height: 0; overflow: hidden; background: var(--xg-surface); cursor: pointer; -webkit-user-select: text; user-select: text; }
@@ -3295,14 +3425,28 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
           item.el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
         }
       }
-      if (play && item.media.videoUrl) this.startPreview(item, item.el.querySelector('.xg-media'));
+      if (play) this.startGridPreview(item);
     }
 
     pointGridItem(item) {
       this.previewFromNavigation = false;
       this.selectGridItem(item);
       if (this.preview?.item !== item) this.stopPreview();
+      this.startGridPreview(item);
+    }
+
+    startGridPreview(item) {
+      if (this.preview?.item === item) return;
       if (item.media.videoUrl) this.startPreview(item, item.el.querySelector('.xg-media'));
+      else if (item.quotePreviews?.length) {
+        // A long text card can clip the quote entirely; never play an unseen video on selection.
+        const bounds = item.el.querySelector('.xg-text-surface').getBoundingClientRect();
+        const visible = item.quotePreviews.find(({ link }) => {
+          const rect = link.getBoundingClientRect();
+          return rect.bottom > bounds.top && rect.top < bounds.bottom;
+        });
+        if (visible) this.startPreview(item, visible.link, visible.media);
+      }
     }
 
     moveGridSelection(delta, endpoint = null) {
@@ -3339,6 +3483,8 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
       if (this.preview?.item === previous) this.stopPreview();
       previous.el.hidden = true;
       item.el.hidden = false;
+      if (item.stitchButton) item.stitchButton.hidden = previous.stitchButton?.hidden ?? false;
+      if (previous.stitchButton) previous.stitchButton.hidden = true;
       item.frameRatio = previous.frameRatio;
       this.placeCard(item, ...previous.layoutFrame);
       const slot = this.gridIndex.get(previous);
@@ -4054,7 +4200,7 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
     }
 
     applySound() {
-      if (this.preview) this.applyVolume(this.preview.video, this.preview.item.media);
+      if (this.preview) this.applyVolume(this.preview.video, this.preview.media);
       const video = this.lb?.querySelector('.xg-lb-video');
       const item = this.lightboxIndex >= 0 ? this.visibleItems()[this.lightboxIndex] : null;
       if (video && item) this.applyVolume(video, item.media);
@@ -4288,7 +4434,7 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
             filters: { replies: settings.replies, videos: settings.showVideos, duplicates: settings.hideDuplicates }, columns: settings.columns });
         }
         const { tweets, cursor, seenTweetIds } = this.isFeed
-          ? await HomeFeed.page(this.isArtistFeed ? 'artist' : this.homeFeed, inputCursor, this.homeRequest.signal, this.user?.id, this.feedSeenTweetIds)
+          ? await HomeFeed.page(this.isArtistFeed ? 'artist' : this.homeFeed, inputCursor, this.homeRequest.signal, this.user?.id, this.feedSeenTweetIds, this.user?.screenName)
           : await fetchTimelinePage(sort, source, this.user.id, inputCursor);
         if (session !== this.session || !this.checkViewer()) return;
         if (!this.isHome && settings.source === 'auto' && source === 'media' && !this.cursor && !tweets.length) {
@@ -4439,10 +4585,19 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
         }
       }
       if (tweet.media.length > 1) {
-        const badge = el('button', 'xg-count', `${ICONS.copies}${media.index}/${tweet.media.length}`);
+        const controls = el('div', 'xg-count');
+        const badge = el('button', 'xg-count-toggle', `${ICONS.copies}${media.index}/${tweet.media.length}`);
         badge.type = 'button';
         badge.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); this.togglePostGroup(item); });
-        item.countBadge = badge; card.append(badge);
+        item.countBadge = badge; controls.append(badge);
+        if (tweet.mediaComplete === true && tweet.media.every(attachment => attachment.kind === 'photo')) {
+          const stitch = el('button', 'xg-stitch', ICONS.stitch);
+          stitch.type = 'button'; stitch.hidden = true;
+          stitch.title = T.stitch; stitch.setAttribute('aria-label', T.stitch);
+          stitch.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); void this.stitchPostGroup(item); });
+          item.stitchButton = stitch; controls.append(stitch);
+        }
+        card.append(controls);
       }
       if (tweet.hasQuote || tweet.quote) {
         const indicator = el('span', 'xg-quote-indicator', ICONS.quote);
@@ -4468,6 +4623,11 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
         card.append(button); item.nav.push(button);
       }
       item.el = card; item.img = img;
+      if (textOnly) {
+        item.quotePreviews = this.bindQuoteMedia(card, tweet, item);
+        card.addEventListener('mouseenter', () => { if (!this.previewFromNavigation) this.startGridPreview(item); });
+        card.addEventListener('mouseleave', () => { if (!this.previewFromNavigation && this.preview?.item === item && !this.preview.seeking) this.stopPreview(); });
+      }
       return card;
     }
 
@@ -4558,36 +4718,75 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
       return stacks;
     }
 
-    startPreview(item, link) {
-      if (!this.isOpen || this.lightboxIndex >= 0 || item.el.hidden || !item.media.videoUrl || !link) return;
-      if (this.preview?.item === item) return;
+    bindQuoteMedia(host, tweet, item = null) {
+      const previews = [];
+      if (!tweet.quote) return previews;
+      for (const link of host.querySelectorAll('[data-xg-quote-depth]')) {
+        let quoted = tweet;
+        for (let depth = 0; depth < Number(link.dataset.xgQuoteDepth); depth++) quoted = quoted?.quote;
+        const media = quoted?.media?.[Number(link.dataset.xgQuoteIndex)];
+        if (!media?.videoUrl) continue;
+        previews.push({ link, media });
+        const start = () => {
+          const owner = item || this.visibleItems()[this.lightboxIndex];
+          if (owner) this.startPreview(owner, link, media);
+        };
+        link.addEventListener('mouseenter', () => { if (!item || !this.previewFromNavigation) start(); });
+        link.addEventListener('pointermove', event => {
+          if (event.pointerType === 'mouse' && !event.movementX && !event.movementY) return;
+          if (item) { this.previewFromNavigation = false; this.selectGridItem(item); }
+          start();
+        });
+        link.addEventListener('focus', () => { if (item) this.previewFromNavigation = true; start(); });
+        link.addEventListener('mouseleave', () => {
+          if ((!item || !this.previewFromNavigation) && this.preview?.link === link && !this.preview.seeking) this.stopPreview();
+        });
+        link.addEventListener('blur', () => {
+          if (!item && this.preview?.link === link && !this.preview.seeking) this.stopPreview();
+        });
+        link.addEventListener('click', event => {
+          if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          event.preventDefault(); event.stopPropagation(); start();
+        });
+        link.addEventListener('dragstart', event => { if (this.preview?.seeking) event.preventDefault(); });
+      }
+      return previews;
+    }
+
+    startPreview(item, link, media = item.media) {
+      const inViewer = this.lightboxIndex >= 0;
+      if (!this.isOpen || !media.videoUrl || !link || (inViewer ? !this.lb?.contains?.(link) : item.el.hidden)) return;
+      if (this.preview?.item === item && this.preview.link === link) return;
       this.stopPreview();
+      if (inViewer) this.lb.querySelector('.xg-lb-video')?.pause();
+      const img = media === item.media ? item.img : link.querySelector('img');
+      const playOverlay = media === item.media ? item.playOverlay : link.querySelector('.xg-play-center');
       const video = el('video', 'xg-preview');
-      this.applyVolume(video, item.media);
+      this.applyVolume(video, media);
       video.loop = true;
       video.playsInline = true;
       video.preload = 'none';
-      video.poster = item.img.currentSrc || item.img.src;
-      const seek = this.buildSeekBar(item, video);
-      this.preview = { item, video, seek, seeking: false, raf: 0 };
+      video.poster = img?.currentSrc || img?.src || mediaUrl(media, 'large');
+      const seek = this.buildSeekBar(item, video, inViewer ? link : item.el);
+      this.preview = { item, media, link, playOverlay, video, seek, seeking: false, raf: 0 };
       const stopOnFailure = () => {
         if (this.preview?.video === video) this.stopPreview();
       };
       video.addEventListener('error', stopOnFailure, { once: true });
       video.addEventListener('playing', () => {
         if (this.preview?.video !== video) return;
-        item.playOverlay?.classList.add('xg-playing');
+        playOverlay?.classList.add('xg-playing');
         seek.el.hidden = false;
         this.trackProgress();
       });
-      link.insertBefore(video, item.img.nextSibling);
+      link.insertBefore(video, img?.nextSibling || null);
       link.append(seek.el);
-      video.src = item.media.videoUrl;
+      video.src = media.videoUrl;
       video.play().catch(stopOnFailure);
     }
 
     // Progress bar under a playing preview; click or drag seeks. Hidden until playback starts.
-    buildSeekBar(item, video) {
+    buildSeekBar(item, video, host = item.el) {
       const bar = el('div', 'xg-seek');
       const track = el('div', 'xg-seek-track');
       const fill = el('div', 'xg-seek-fill');
@@ -4618,7 +4817,7 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
         bar.classList.remove('xg-seeking');
         // The card's mouseleave is ignored while dragging; stop now if the pointer ended outside it.
         const under = document.elementFromPoint(e.clientX, e.clientY);
-        if (!this.previewFromNavigation && (!under || !item.el.contains(under))) this.stopPreview();
+        if ((this.lightboxIndex >= 0 || !this.previewFromNavigation) && (!under || !host.contains(under))) this.stopPreview();
       };
       bar.addEventListener('pointerup', release);
       bar.addEventListener('pointercancel', release);
@@ -4641,10 +4840,10 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
 
     stopPreview() {
       if (!this.preview) return;
-      const { video, item, seek, raf } = this.preview;
+      const { video, playOverlay, seek, raf } = this.preview;
       this.preview = null;
       if (raf) cancelAnimationFrame(raf);
-      item.playOverlay?.classList.remove('xg-playing');
+      playOverlay?.classList.remove('xg-playing');
       seek?.el.remove();
       video.pause();
       video.removeAttribute('src');
@@ -4725,6 +4924,7 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
       }
 
       const cards = [];
+      const stitchPosts = new Set();
       for (const stack of this.cardStacks(visible)) {
         const active = stack.find((it) => it.id === this.cardSelections.get(it.tweet.id)) || stack[0];
         const ratio = stack[0].media.h / stack[0].media.w;
@@ -4733,6 +4933,10 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
           item.frameRatio = ratio;
           item.el.hidden = item !== active;
           item.el.classList.toggle('xg-stacked', stack.length > 1);
+          if (item.stitchButton) {
+            item.stitchButton.hidden = item !== active || stitchPosts.has(item.tweet.id);
+            if (!item.stitchButton.hidden) stitchPosts.add(item.tweet.id);
+          }
           if (item.countBadge) {
             const collapsed = this.isPostCollapsed(item.tweet);
             item.countBadge.setAttribute('aria-expanded', String(!collapsed));
@@ -4896,10 +5100,54 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
 
     /* ── lightbox ──────────────────────────────────────────────────────── */
 
-    openLightbox(item) {
+    async stitchPostGroup(item) {
+      const attachments = item.tweet.media;
+      if (!this.isOpen || !this.checkViewer() || item.tweet.mediaComplete !== true
+        || attachments.length < 2 || !attachments.every(media => media.kind === 'photo')) return;
+      if (this.stitchRequest?.tweetId === item.tweet.id) return;
+      const request = { tweetId: item.tweet.id }, session = this.session;
+      this.stitchRequest = request;
+      const button = item.stitchButton;
+      if (button) {
+        button.disabled = true; button.title = T.stitching;
+        button.setAttribute('aria-label', T.stitching); button.setAttribute('aria-busy', 'true');
+      }
+      const isCurrent = () => this.isOpen && this.session === session && this.stitchRequest === request && this.checkViewer();
+      let objectUrl;
+      try {
+        const result = await stitchPhotos(attachments, isCurrent);
+        if (!result || !isCurrent() || !this.visibleItems().includes(item)) return;
+        objectUrl = URL.createObjectURL(result.blob);
+        const stitched = { tweet: item.tweet, media: { kind: 'photo', key: 'stitched', index: `${attachments[0].index}-${attachments.at(-1).index}`,
+          ext: 'png', objectUrl, ...result } };
+        this.openLightbox(item, stitched);
+        objectUrl = null; // The viewer owns this URL until it closes or navigates.
+      } catch {
+        if (isCurrent()) showLikeNotice(T.stitchFailed);
+      } finally {
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        if (this.stitchRequest === request) this.stitchRequest = null;
+        if (button) {
+          button.disabled = false; button.title = T.stitch;
+          button.setAttribute('aria-label', T.stitch); button.removeAttribute('aria-busy');
+        }
+      }
+    }
+
+    clearStitchedPhoto() {
+      this.stitchRequest = null;
+      if (this.lbStitchedItem) URL.revokeObjectURL(this.lbStitchedItem.media.objectUrl);
+      this.lbStitchedItem = null;
+    }
+
+    lightboxItem() { return this.lbStitchedItem || this.visibleItems()[this.lightboxIndex]; }
+
+    openLightbox(item, stitched = null) {
       const list = this.visibleItems();
       const idx = list.indexOf(item);
       if (idx < 0) return;
+      this.clearStitchedPhoto();
+      this.lbStitchedItem = stitched;
       this.stopPreview();
       if (!this.lb) {
         const lb = el('div', 'xg-lb');
@@ -4953,14 +5201,15 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
         viewport.addEventListener('click', e => {
           if (e.target === viewport && pointerOnBackdrop && Date.now() >= (this.zoom?.suppressClickUntil || 0)) this.closeLightbox();
         });
-        lb.querySelector('.xg-lb-dl').addEventListener('click', (e) => { const it = this.visibleItems()[this.lightboxIndex]; if (it && it.media.kind !== 'text') downloadItem(it, e.currentTarget); });
+        lb.querySelector('.xg-lb-dl').addEventListener('click', (e) => { const it = this.lightboxItem(); if (it && it.media.kind !== 'text') downloadItem(it, e.currentTarget); });
         lb.querySelector('.xg-lb-copy').addEventListener('click', () => this.copyLightboxPhoto());
-        lb.querySelector('.xg-lb-search').addEventListener('click', () => { const it = this.visibleItems()[this.lightboxIndex]; if (it && it.media.kind !== 'text') openInBackground(searchUrl(it.media)); });
+        lb.querySelector('.xg-lb-search').addEventListener('click', () => { const it = this.lightboxItem(); if (it && it.media.kind !== 'text' && !it.media.blob) openInBackground(searchUrl(it.media)); });
         // The spinner stays while a sharper photo is still pending and while the player is buffering.
         const lbImg = lb.querySelector('.xg-lb-img');
         lbImg.addEventListener('load', () => this.onLightboxImageSettled(lbImg));
         lbImg.addEventListener('error', () => this.onLightboxImageSettled(lbImg, { failed: true }));
         const lbVideo = lb.querySelector('.xg-lb-video');
+        lbVideo.addEventListener('play', () => { if (!lbVideo.paused) this.stopPreview(); });
         for (const type of ['canplay', 'playing', 'error']) lbVideo.addEventListener(type, () => {
           // Ignore queued events belonging to an old/cleared source.
           if (lbVideo.hidden || !lbVideo.getAttribute('src')) return;
@@ -5011,6 +5260,7 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
       // Text cards use the post itself as their main content; don't leave an empty viewer.
       const textOnly = this.lb.classList.contains('xg-lb-text-only');
       const hidden = !textOnly && settings.showViewerPost === false;
+      if (hidden && this.preview && this.lb.contains?.(this.preview.link)) this.stopPreview();
       const panel = this.lb.querySelector('.xg-lb-bottom');
       const button = this.lb.querySelector('.xg-lb-drawer-toggle');
       const quickLike = this.lb.querySelector('.xg-lb-quick-like');
@@ -5061,7 +5311,7 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
     }
 
     copyLightboxPhoto() {
-      return this.copySelectedPhoto(this.visibleItems()[this.lightboxIndex], this.lb?.querySelector('.xg-lb-copy'));
+      return this.copySelectedPhoto(this.lightboxItem(), this.lb?.querySelector('.xg-lb-copy'));
     }
 
     async copySelectedPhoto(item, button = null) {
@@ -5087,7 +5337,7 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
         button?.classList.remove('xg-busy');
       }
       showLikeNotice(result, { success: result === T.copied });
-      if (label && this.visibleItems()[this.lightboxIndex] === item) {
+      if (label && this.lightboxItem() === item) {
         label.textContent = result;
         this.copyFeedbackTimer = setTimeout(() => { label.textContent = T.copy; }, 2500);
       }
@@ -5097,16 +5347,20 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
       this.releaseResumePause();
       const list = this.visibleItems();
       if (!list.length) return;
+      this.clearStitchedPhoto();
       this.lightboxIndex = (this.lightboxIndex + delta + list.length) % list.length;
       this.renderLightbox();
       if (this.lightboxIndex >= list.length - 3) this.maybeLoad();
     }
 
     renderLightbox() {
+      this.stopPreview();
       const list = this.visibleItems();
-      const item = list[this.lightboxIndex];
-      if (!item) { this.closeLightbox(); return; }
-      this.syncGridToViewer(item);
+      const original = list[this.lightboxIndex];
+      if (!original) { this.closeLightbox(); return; }
+      if (this.lbStitchedItem && this.lbStitchedItem.tweet !== original.tweet) this.clearStitchedPhoto();
+      const item = this.lightboxItem();
+      this.syncGridToViewer(original);
       const { tweet, media } = item;
       const lb = this.lb;
       const img = lb.querySelector('.xg-lb-img');
@@ -5118,7 +5372,7 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
       this.renderPostDrawer();
       lb.querySelector('.xg-zoom-controls').hidden = textOnly;
       lb.querySelector('.xg-lb-dl').hidden = textOnly;
-      lb.querySelector('.xg-lb-search').hidden = textOnly;
+      lb.querySelector('.xg-lb-search').hidden = textOnly || Boolean(media.blob);
       this.lbOriginalItem = null;
       img.hidden = isVideo || textOnly;
       video.hidden = !isVideo;
@@ -5151,12 +5405,14 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
       const groupCounter = lb.querySelector('.xg-lb-group-counter');
       const groupSize = tweet.media?.length || 0;
       const groupIndex = tweet.media?.findIndex(attachment => attachment === media || attachment.key === media.key) ?? -1;
-      groupCounter.hidden = groupSize < 2 || groupIndex < 0;
-      groupCounter.innerHTML = groupCounter.hidden ? '' : `${ICONS.copies}<span>${groupIndex + 1} / ${groupSize}</span>`;
-      groupCounter.title = T.groupPosition;
-      groupCounter.setAttribute('aria-label', `${T.groupPosition}: ${groupIndex + 1} / ${groupSize}`);
+      groupCounter.hidden = !media.blob && (groupSize < 2 || groupIndex < 0);
+      groupCounter.innerHTML = media.blob ? `${ICONS.stitch}<span>${escapeHtml(T.stitched)}</span>`
+        : groupCounter.hidden ? '' : `${ICONS.copies}<span>${groupIndex + 1} / ${groupSize}</span>`;
+      groupCounter.title = media.blob ? T.stitched : T.groupPosition;
+      groupCounter.setAttribute('aria-label', media.blob ? T.stitched : `${T.groupPosition}: ${groupIndex + 1} / ${groupSize}`);
       if (this.lbPostTweet !== tweet) {
         lb.querySelector('.xg-lb-text').innerHTML = postMarkup(tweet);
+        this.bindQuoteMedia(lb.querySelector('.xg-lb-text'), tweet);
         lb.querySelector('.xg-lb-bottom').scrollTop = 0;
         this.lbPostTweet = tweet;
         refreshPostExpansion(lb.querySelector('.xg-lb-text'));
@@ -5213,8 +5469,8 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
     }
 
     loadLightboxOriginal() {
-      const item = this.visibleItems()[this.lightboxIndex];
-      if (item?.media.kind !== 'photo' || this.lbOriginalItem === item) return;
+      const item = this.lightboxItem();
+      if (item?.media.kind !== 'photo' || item.media.blob || this.lbOriginalItem === item) return;
       this.lbOriginalItem = item;
       const token = (this.lbPhotoToken = (this.lbPhotoToken || 0) + 1);
       this.lbPending = token;
@@ -5260,7 +5516,9 @@ button.xg-count:hover, button.xg-count:focus-visible { background: rgba(0,0,0,.9
     }
 
     closeLightbox() {
+      this.clearStitchedPhoto();
       if (this.lightboxIndex < 0) return;
+      this.stopPreview();
       const item = this.visibleItems()[this.lightboxIndex];
       this.closeShortcutHelp();
       this.zoom?.reset();
