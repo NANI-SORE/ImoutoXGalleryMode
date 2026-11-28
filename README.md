@@ -92,7 +92,7 @@ The optional [local-check companion](x-gallery-local-check.user.js) checks origi
 | Popular sort | `UserOriginalsTimeline` with `sortByMostLiked: true` |
 | Most recent and profile media | `UserMedia` and supported media-timeline variants, with the original-post fallback when the first Auto media page is empty |
 | Artist Feed | An observed native `UserTweets` request from the legacy Posts tab or the newer Posts → All menu, matched by profile ID or screen name |
-| Home feeds | An observed native `HomeTimeline`, `HomeLatestTimeline` or supported feed request |
+| Home feeds | An observed native `HomeTimeline`, `HomeLatestTimeline`, Relay `HomeLatestTimelineQuery` or supported feed request; cached native tabs are reactivated once if scrolling yields no request |
 | Replies | Timeline reply fields, including `in_reply_to_status_id_str`, `in_reply_to_user_id_str` and `conversation_id_str` |
 | Videos | `video_info.variants`; the highest-bitrate MP4 is used for playback and download |
 | Query identifiers and request signing | X's frontend bundles and native transaction middleware; discovery refreshes when cached query IDs become stale |

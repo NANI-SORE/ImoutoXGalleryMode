@@ -4,6 +4,11 @@ The scripts remain the authoritative release history.
 
 ## Main script
 
+### 1.22.1 — 2026-11-28
+- Recognize Relay's `HomeLatestTimelineQuery` as Following during capture and late-start recovery.
+- Recover Home feeds when an already-selected native tab does not issue a fresh request.
+- Retry unacknowledged Home tab selections and report bounded native reactivation attempts.
+
 ### 1.22.0 — 2026-11-28
 - Stitch every photo in a post into a single horizontal PNG from the first displayed attachment's badge.
 - Open the result in the viewer with zoom, copy and download controls. Hide the action for groups containing a GIF or video.
