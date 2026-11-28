@@ -505,6 +505,167 @@ test('switching feeds starts from the top and ignores the old in-flight page', a
   assert.equal(h.settings.sort, 'popular');
   assert.equal(h.settings.source, 'media');
 });
+test('switching feeds captures native POST options through the page window outside a userscript proxy', async () => {
+  const h = harness();
+  const pageWindow = { fetch: h.window.fetch };
+  h.ctx.unsafeWindow = pageWindow;
+  const resources = resourceTiming(h);
+  h.g.homeFeed = 'following';
+  h.tabs[1].click();
+  h.HomeFeed.install();
+  let nativeResponse;
+  h.tabs[0].click = () => {
+    h.tabs[0].getAttribute = () => 'true';
+    h.tabs[1].getAttribute = () => 'false';
+    h.responses.push(new Response(JSON.stringify(page([raw('native-for-you')]))));
+    const request = new Request(endpoint, {
+      method: 'POST',
+      body: JSON.stringify({ variables: { count: 20, seenTweetIds: ['PRIVATE_NATIVE_SEEN'], tag: 'PRIVATE_FILTER' } }),
+    });
+    nativeResponse = pageWindow.fetch(request).then(async response => {
+      assert.equal((await request.json()).variables.tag, 'PRIVATE_FILTER', 'observation must not consume the native body');
+      resources.push(recordedHome('for-you', { name: endpoint }));
+      h.responses.push(new Response(JSON.stringify(page([raw('for-you-card')], null))));
+      return response.json();
+    });
+  };
+  h.g.setHomeFeed('for-you');
+  for (let i = 0; i < 41; i++) await h.flush();
+  assert.equal(h.g.error, undefined, h.g.error?.message);
+  assert.equal(h.g.items[0].tweet.id, 'for-you-card');
+  assert.ok((await nativeResponse).data, 'the native caller still owns a readable response');
+  assert.equal(h.calls.length, 2, 'one native request and one gallery request');
+  assert.equal(h.calls[1][1].method, 'POST');
+  assert.deepEqual(JSON.parse(h.calls[1][1].body).variables, { count: 20, seenTweetIds: [], tag: 'PRIVATE_FILTER' });
+  assert.equal(JSON.parse(h.FeedDiagnostics.report()).fetchHookActive, true);
+  assert.doesNotMatch(h.FeedDiagnostics.report(), /PRIVATE_NATIVE_SEEN|PRIVATE_FILTER/);
+  pageWindow.fetch = () => {};
+  assert.equal(JSON.parse(h.FeedDiagnostics.report()).fetchHookActive, false, 'report checks the actual page hook');
+});
+
+test('the page fetch observer accepts URL objects from a different realm', async () => {
+  const h = harness();
+  const pageWindow = { fetch: h.window.fetch };
+  h.ctx.unsafeWindow = pageWindow;
+  h.ctx.URL = class UserscriptURL extends URL {};
+  const url = new URL('https://api.x.com/graphql/live/HomeLatestTimelineQuery');
+  url.searchParams.set('variables', JSON.stringify({ count: 20, enableRanking: false }));
+  assert.equal(url instanceof h.ctx.URL, false);
+  h.HomeFeed.install();
+  h.responses.push(new Response(JSON.stringify(page())));
+  const response = await pageWindow.fetch(url);
+  assert.ok((await response.json()).data);
+  await tick();
+  await tick();
+  const template = h.HomeFeed.templates.get('following');
+  assert.ok(template);
+  assert.equal(template.url, url.href);
+  assert.equal(template.method, 'GET');
+  assert.equal(h.calls[0][0], url, 'native fetch receives its original input');
+});
+
+test('sandbox exports keep page transports and diagnostics callable across compartments', async () => {
+  const h = harness(), exported = new WeakSet(), cloned = new WeakSet();
+  const xhrCalls = [];
+  class PageXHR {
+    open(...args) { xhrCalls.push(['open', this, ...args]); }
+    send(body) { xhrCalls.push(['send', this, body]); }
+  }
+  const pageWindow = new Proxy({
+    XMLHttpRequest: PageXHR,
+    fetch(input, init) {
+      assert.equal(this, pageWindow);
+      assert.ok(cloned.has(init), 'gallery options must be readable by an existing page fetch wrapper');
+      assert.ok(cloned.has(init.headers));
+      assert.ok(init.signal instanceof AbortSignal, 'cancellation remains a usable DOM signal');
+      return h.window.fetch(input, init);
+    },
+  }, {
+    set(target, key, value) {
+      if (key === 'fetch') assert.ok(exported.has(value), 'page fetch must be an exported function');
+      if (key === 'XGalleryDiagnostics') assert.ok(cloned.has(value), 'diagnostics must be a page object');
+      target[key] = value;
+      return true;
+    },
+  });
+  h.ctx.unsafeWindow = pageWindow;
+  h.ctx.exportFunction = (fn, target) => {
+    assert.equal(target, pageWindow);
+    const exportedFn = function(...args) { return fn.apply(this, args); };
+    exported.add(exportedFn);
+    return exportedFn;
+  };
+  h.ctx.cloneInto = (value, target, options) => {
+    assert.equal(target, pageWindow);
+    const clone = { ...value };
+    cloned.add(clone);
+    if (typeof value.export === 'function') {
+      assert.equal(options.cloneFunctions, true);
+      clone.export = h.ctx.exportFunction(value.export, target);
+    } else {
+      assert.equal(options.wrapReflectors, true);
+      clone.headers = { ...value.headers };
+      cloned.add(clone.headers);
+    }
+    return clone;
+  };
+  h.HomeFeed.install();
+  assert.ok(exported.has(PageXHR.prototype.open));
+  assert.ok(exported.has(PageXHR.prototype.send));
+  const xhr = new PageXHR();
+  xhr.open('POST', 'https://example.test/unrelated');
+  xhr.send('unchanged');
+  assert.deepEqual(xhrCalls, [['open', xhr, 'POST', 'https://example.test/unrelated'], ['send', xhr, 'unchanged']]);
+  assert.equal(JSON.parse(pageWindow.XGalleryDiagnostics.export()).fetchHookActive, true);
+  h.HomeFeed.syncAccount();
+  h.HomeFeed.templates.set('for-you', tpl(h));
+  h.responses.push(new Response(JSON.stringify(page())));
+  const result = await h.HomeFeed.page('for-you', null, new AbortController().signal);
+  assert.equal(result.tweets[0].id, '1');
+});
+
+test('Gallery pauses native videos on open and during feed loading, then releases them on close', async () => {
+  const h = harness();
+  const events = new Map();
+  const video = () => ({ tagName: 'VIDEO', paused: false, pause() { this.paused = true; } });
+  const nativeVideo = video(), galleryVideo = video(), lightboxVideo = video();
+  h.document.querySelectorAll = selector => selector === 'video' ? [nativeVideo, galleryVideo] : [];
+  h.document.addEventListener = (event, listener, capture) => events.set(event, { listener, capture });
+  h.document.removeEventListener = (event, listener) => {
+    if (events.get(event)?.listener === listener) events.delete(event);
+  };
+  h.document.documentElement = node();
+  h.window.addEventListener = h.window.removeEventListener = () => {};
+  h.ctx.injectStyles = () => {};
+  h.ctx.detectPalette = () => ({});
+  h.ctx.setInterval = () => 1;
+  h.g.isOpen = false;
+  h.g.root.contains = target => target === galleryVideo;
+  h.g.buildDom = () => {};
+  h.g.loadMore = () => { h.g.loading = true; };
+  await h.g.open(null, { homeFeed: 'following', pushHistory: false });
+  assert.equal(nativeVideo.paused, true, 'a native video already playing is silenced');
+  assert.equal(galleryVideo.paused, false, 'gallery playback is unaffected');
+  h.g.setHomeFeed('for-you');
+  assert.equal(h.g.loading, true);
+  const autoplayVideo = video();
+  assert.equal(events.get('play')?.capture, true, 'native play does not bubble');
+  events.get('play').listener({ target: autoplayVideo });
+  assert.equal(autoplayVideo.paused, true, 'native scrolling cannot start hidden playback');
+  events.get('play').listener({ target: galleryVideo });
+  assert.equal(galleryVideo.paused, false);
+  h.g.lb = { contains: target => target === lightboxVideo };
+  events.get('play').listener({ target: lightboxVideo });
+  assert.equal(lightboxVideo.paused, false, 'lightbox playback is unaffected');
+  h.g.lb = null;
+  h.g.close({ fromPopState: true });
+  assert.equal(events.has('play'), false);
+  assert.equal(nativeVideo.paused, true, 'closing does not start unexpected playback');
+  nativeVideo.paused = false;
+  h.g.onNativeVideoPlay({ target: nativeVideo });
+  assert.equal(nativeVideo.paused, false, 'native playback is available again after closing');
+});
+
 test('home save, restore, reset and filter-source calls never touch artist checkpoints', () => {
   const h = harness(),
     { g } = h;

@@ -5,6 +5,8 @@ The scripts remain the authoritative release history.
 ## Main script
 
 ### 1.22.1 — 2026-11-28
+- Capture feed requests from the page window so switching feeds retains native POST parameters.
+- Pause native X videos while Gallery is open, including autoplay during feed discovery.
 - Recognize Relay's `HomeLatestTimelineQuery` as Following during capture and late-start recovery.
 - Recover Home feeds when an already-selected native tab does not issue a fresh request.
 - Retry unacknowledged Home tab selections and report bounded native reactivation attempts.
