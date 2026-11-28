@@ -47,6 +47,7 @@ function node(tag = 'div', name = '', html = '') {
     getBoundingClientRect() { return { top: 0, bottom: 200, left: 0, width: 300, height: 200 }; },
     play() {
       this.playCount = (this.playCount || 0) + 1;
+      this.playedAt = this.currentTime;
       return Promise.resolve();
     },
     pause() { this.paused = true; },
@@ -74,7 +75,7 @@ function node(tag = 'div', name = '', html = '') {
     },
     scrollIntoView() {},
     querySelector(k) {
-      if (!this.query.has(k)) this.query.set(k, node('button', k.slice(1)));
+      if (!this.query.has(k)) this.query.set(k, node(k === '.xg-lb-video' ? 'video' : 'button', k.slice(1)));
       return this.query.get(k);
     },
     querySelectorAll() {
@@ -84,6 +85,7 @@ function node(tag = 'div', name = '', html = '') {
       return null;
     },
   };
+  if (tag === 'video') Object.assign(n, { currentTime: 0, duration: NaN, readyState: 0 });
   n.classList = {
     add: k => n.classes.add(k),
     remove: k => n.classes.delete(k),
@@ -795,6 +797,49 @@ test('artist feed displays repost icons and attribution while liking the origina
   media.settings.source = 'media';
   media.g.addTweets([tweet]);
   assert.equal(media.g.items.length, 0);
+});
+
+test('opening a grid video resumes its position in the viewer before playback', () => {
+  const h = harness();
+  h.ctx.LightboxZoom = class { setMedia() {} reset() {} };
+  h.g.maybeLoad = () => {};
+  const tweet = h.ctx.normalizeTweet(raw('video', 'Video', null, 2));
+  tweet.media.forEach((media, i) => Object.assign(media, { kind: 'video', videoUrl: `clip-${i}.mp4` }));
+  h.g.addTweets([tweet]);
+  const [first] = h.g.items;
+  h.g.startPreview(first, first.el.querySelector('.xg-media'));
+  const gridVideo = h.g.preview.video;
+  gridVideo.currentTime = 23.5;
+  h.g.openLightbox(first);
+  const player = h.g.lb.querySelector('.xg-lb-video');
+  assert.equal(player.src, 'clip-0.mp4');
+  assert.equal(player.currentTime, 23.5);
+  assert.equal(player.playedAt, 23.5, 'resume position is set before playback begins');
+  assert.equal(player.playCount, 1);
+  assert.equal(gridVideo.paused, true);
+  assert.equal(gridVideo.removed, true);
+  h.g.stepLightbox(1);
+  assert.equal(player.src, 'clip-1.mp4');
+  assert.equal(player.currentTime, 0, 'the next video starts fresh');
+  h.g.closeLightbox();
+  h.g.preview.video.currentTime = 42;
+  h.g.openLightbox(first);
+  assert.equal(player.currentTime, 0, 'a different grid video cannot supply the resume position');
+  assert.equal(h.g.lightboxItem(), first);
+});
+
+test('opening a video does not use the playback position of its quoted video', () => {
+  const h = harness();
+  h.ctx.LightboxZoom = class { setMedia() {} reset() {} };
+  const tweet = h.ctx.normalizeTweet(raw('video'));
+  Object.assign(tweet.media[0], { kind: 'video', videoUrl: 'original.mp4' });
+  h.g.addTweets([tweet]);
+  const item = h.g.items[0];
+  const quotedMedia = { kind: 'video', videoUrl: 'quote.mp4' };
+  h.g.startPreview(item, item.el.querySelector('.quote'), quotedMedia);
+  h.g.preview.video.currentTime = 17;
+  h.g.openLightbox(item);
+  assert.equal(h.g.lb.querySelector('.xg-lb-video').currentTime, 0);
 });
 
 test('I toggles the external drawer handle, remembers preference and resizes zoom without reloading media', () => {

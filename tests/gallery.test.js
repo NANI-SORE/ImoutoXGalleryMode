@@ -1628,6 +1628,55 @@ test('native button activation and player arrows stay native; held Enter on a li
   assert.equal(steps, 1);
   assert.equal(actions.length, 0);
 });
+test('Ctrl+Left/Right seeks the grid preview by ten seconds without changing selection', () => {
+  const { g, press } = keyboardHarness();
+  Object.assign(g.ordered[0].media, { kind: 'video', videoUrl: 'one.mp4' });
+  press('ArrowRight');
+  const video = g.preview.video;
+  Object.assign(video, { currentTime: 25, duration: 60 });
+  assert.equal(press('ArrowRight', { ctrlKey: true }).immediate, true);
+  assert.equal(video.currentTime, 35);
+  press('ArrowLeft', { ctrlKey: true });
+  assert.equal(video.currentTime, 25);
+  press('ArrowRight', { ctrlKey: true, repeat: true });
+  assert.equal(video.currentTime, 35);
+  video.currentTime = 4;
+  press('ArrowLeft', { ctrlKey: true });
+  assert.equal(video.currentTime, 0);
+  video.currentTime = 57;
+  press('ArrowRight', { ctrlKey: true });
+  assert.equal(video.currentTime, 60);
+  assert.equal(g.selectedItem, g.ordered[0]);
+  assert.equal(video.playCount, 1, 'seeking does not restart the preview');
+  for (const extra of [
+    { shiftKey: true }, { altKey: true }, { metaKey: true },
+    { target: { tagName: 'INPUT' } }, { target: { isContentEditable: true } },
+  ]) assert.equal(press('ArrowLeft', { ctrlKey: true, ...extra }).prevented, false);
+  assert.equal(video.currentTime, 60);
+});
+
+test('Ctrl+arrows seek the active viewer video or quote and ignore hidden or unready players', () => {
+  const { g, press } = keyboardHarness();
+  const video = { hidden: false, currentTime: 30, duration: 80, tagName: 'VIDEO' };
+  g.lightboxIndex = 0;
+  g.lb = { querySelector: selector => selector === '.xg-lb-video' ? video : null };
+  press('ArrowRight', { ctrlKey: true, target: video });
+  assert.equal(video.currentTime, 40);
+  assert.equal(g.lightboxIndex, 0);
+  const quote = { currentTime: 15, duration: 30 };
+  g.preview = { video: quote };
+  press('ArrowLeft', { ctrlKey: true });
+  assert.equal(quote.currentTime, 5);
+  assert.equal(video.currentTime, 40);
+  g.preview = null;
+  video.hidden = true;
+  assert.equal(press('ArrowRight', { ctrlKey: true }).prevented, false);
+  video.hidden = false;
+  video.duration = NaN;
+  assert.equal(press('ArrowRight', { ctrlKey: true }).prevented, false);
+  assert.equal(video.currentTime, 40);
+});
+
 test('viewer navigation scrolls the background grid, reveals collapsed attachments and restores focus on close', () => {
   const { g, press } = keyboardHarness();
   const [a, b, c] = g.ordered;

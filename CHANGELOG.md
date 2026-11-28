@@ -4,6 +4,11 @@ The scripts remain the authoritative release history.
 
 ## Main script
 
+### 1.23.0 — 2026-11-28
+- Seek the active grid or viewer video by ten seconds with Ctrl+Left / Ctrl+Right.
+- Resume the grid video's playback position when opening it in the viewer.
+- Place the viewer's collapsed-drawer like control beside the drawer toggle on the right.
+
 ### 1.22.1 — 2026-11-28
 - Capture feed requests from the page window so switching feeds retains native POST parameters.
 - Pause native X videos while Gallery is open, including autoplay during feed discovery.

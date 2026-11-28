@@ -2,7 +2,7 @@
 // @name         X Gallery Mode
 // @name:ru      X Галерея
 // @namespace    imouto.x-gallery-mode
-// @version      1.22.1
+// @version      1.23.0
 // @description  Fullscreen X/Twitter gallery for profiles and For you / Following feeds: photos, videos, text and quotes, likes, zoom/pan, keyboard controls, original downloads, clipboard copying and saved artist progress.
 // @description:ru  Полноэкранная галерея профилей и лент X/Twitter: фото, видео, текст и цитаты, лайки, масштабирование, горячие клавиши, скачивание оригиналов, копирование изображений и ссылок, сохранение позиции у авторов.
 // @author       ImoutoChan, NaniDeagle
@@ -28,6 +28,11 @@
 
 /*
   Changelog
+
+  1.23.0 — 2026-11-28
+    • Seek the active grid or viewer video by ten seconds with Ctrl+Left / Ctrl+Right.
+    • Resume the grid video's playback position when opening it in the viewer.
+    • Place the viewer's collapsed-drawer like control beside the drawer toggle on the right.
 
   1.22.1 — 2026-11-28
     • Capture feed requests from the page window so switching feeds retains native POST parameters.
@@ -415,7 +420,7 @@
 
   // Shown in the About dialog. VERSION and UPDATED must match @version and the newest changelog entry;
   // tests/gallery.test.js fails when they drift apart.
-  const VERSION = '1.22.1';
+  const VERSION = '1.23.0';
   const UPDATED = '2026-11-28';
   const REPO_URL = 'https://github.com/ImoutoChan/ImoutoXGalleryMode';
   const LOGO = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz48c3ZnIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDMxLjM0IDI3LjI3Ij48ZGVmcz48c3R5bGU+LmR7ZmlsbDojZmZmO30uZXtmaWxsOiMyMzFmMjA7fTwvc3R5bGU+PC9kZWZzPjxnIGlkPSJhIi8+PGcgaWQ9ImIiPjxnIGlkPSJjIj48Zz48cGF0aCBjbGFzcz0iZSIgZD0iTTE5Ljk2LC44MmgwYy0xLjY2LC42LTMuMjMsMS42LTQuNDQsMi44NmgwYy0uOTYtMS4yMy0yLjQyLTIuMi00LjA0LTIuODRoMEM2LjA2LTEuNjYtMS43NywxLjU4LC4zNiw5LjR2LjAzYy41NiwxLjc4LDEuODQsNC4yOCw0LjE3LDZ2MGgwYzMuMTksMi4zMywxMC4zMiw4LjksMTEuMDgsMTEuODNoMGMuODEtMy4yNyw2LjcyLTcuMjgsMTEuMDctMTEuNTZoMGMyLjA0LTIsMy43My00LjA4LDQuMzYtNi4yMUMzMi44MSwyLjQ3LDI2LjAzLTEuOTEsMTkuOTYsLjgyWiIvPjxwYXRoIGNsYXNzPSJkIiBkPSJNMTkuOTcsLjgyYy0xLjY3LC42LTMuMjMsMS42LTQuNDUsMi44Ni0uOTYtMS4yMi0yLjQxLTIuMi00LjA0LTIuODNDNi4wNS0xLjY3LTEuNzcsMS41OCwuMzYsOS40YzAsLjAxLDAsLjAyLDAsLjAyLC41NywxLjc4LDEuODUsNC4yOCw0LjE4LDYuMDEsMS41OSwxLjE3LDQuMTgsMy4zOSw2LjQ2LDUuNjksMi4yNywyLjMsNC4yNSw0LjY4LDQuNjMsNi4xNCwuNC0xLjY0LDIuMDgtMy40Niw0LjItNS40LDIuMTMtMS45NSw0LjctNC4wMiw2Ljg3LTYuMTYsMi4wNi0yLjAxLDMuNzMtNC4wOCw0LjM3LTYuMkMzMi44MSwyLjQ3LDI2LjA0LTEuOTEsMTkuOTcsLjgyWm0tLjMsMS41MmMuMTMsLjEsMS45NCwxLjg3LDMuMjIsNi44NS0uNjgsMS4wOC0yLjA2LDMuMTItMi43Niw0LjE1LDEuMzUtMi40Mi0zLjktOC42Ni0zLjktOC42NiwxLTEuMDUsMi4wNy0xLjgzLDMuNDQtMi4zM1ptLTcuNzcsLjA3YzEuMjksLjUyLDIuMTgsMS4xOSwyLjk0LDIuMTgsMCwwLTQuODQsNS4xNS00Ljg5LDcuNDItLjY3LTEuMDctMS4wOS0xLjUyLTEuNzEtMi43NiwuNTEtMS43NCwxLjk3LTUuNTUsMy42Ny02Ljg0Wm0tMS45Ni0uOTJjLS4zLC4xMi0yLjMsMS4wMS01LjQsMy4zNkMxLjc0LDYuOTksMS4zMiw3LjUsMS4yNCw3Ljc5LC40MiwyLjI3LDYuMjcsMCw5Ljk0LDEuNVpNMS44NCw5LjY5Yy4wOS0uMywuNTctMS44NCwzLjQzLTQsMy4yNy0yLjUsNS41MS0zLjU3LDUuNTktMy42LTEuODEsMS4zNy0zLjAzLDQuOTMtMy41OCw2Ljc5LS40MSwxLjA1LTEuNTgsMi43Mi0yLjE0LDUuMzYtMS45My0xLjQ0LTIuODItMy4wNi0zLjMtNC41NFptMTMuMTEsMTQuOTFjLS42MS0yLjQzLTguOTUtOS41MS04Ljk1LTkuNTEsLjU4LTIuNzIsMS4zLTMuMTQsMS43MS00LjM0LDIuNjEsNC43Nyw3LjEyLDkuNjgsNy4yNCwxMy44NFptLTQuMzQtMTEuMzVjLjA1LTIuMzYsNC45Mi03Ljg0LDQuOTItNy44NCwxLjc0LDIuNzUsMi42OSw0LjAyLDMuMyw1LjI5LDIuMjcsNC43OC0xLjYyLDQuMzctMi45NywxMi43LTEuMDItMy41Ny0zLjEyLTYuMTgtNS4yNC0xMC4xNVptNS45OCwxMS4xMWMxLjUyLTcuNTcsNC4yNy05Ljk3LDYuODItMTQuMjcsMS4wMywxLjcyLDEuNCwyLjk5LDEuODgsNS4zLTMuNTcsMy41NS04LjA1LDYuMjYtOC43LDguOTdabTkuNTctOS43N2MtLjQ3LTIuMzEtMS4wOC0zLjkxLTIuMTEtNS42NC0xLjItNC42NS0zLjA0LTYuNC0zLjM3LTYuNjgsMy4zNywxLjk1LDcuNzksNC4xMyw5LjA3LDcuMTctLjUyLDEuNzYtMS45MSwzLjQ5LTMuNTksNS4xNVptMy45Ni02LjQyYy0xLjI2LTIuOTktNS40OS00LjcxLTguODItNi42NCw0LjYyLTEuOTgsOS41NCwyLjA3LDguODIsNi42NFoiLz48cGF0aCBjbGFzcz0iZCIgZD0iTTE1LjMyLDYuMjRjMCwxLjM3LS44NywyLjY1LTEuMDYsMy4wMS0zLjIyLDQuNDgtLjYsNy4xMiwxLjA1LDExLjE5LDUuMDctOC44MSwyLjMxLTYuNTQsMC0xNC4yWm0uMDgsNy40OWMtLjQ4LC45Mi0uNjksMi4xNi0uNjYsMy4zNy0uOTMtMS45My0xLjczLTMuNTEtLjA1LTUuODgsLjEzLS4yNCwuNjktMS4wNywuNjktMS45NiwxLjM5LDQuNjEsMi45OCwzLjc3LC41OCw4LjE3LC4xMS0xLjM1LS4wOC0yLjc2LS41Ni0zLjdaIi8+PC9nPjwvZz48L2c+PC9zdmc+';
@@ -463,7 +468,7 @@
       likeFailed: 'Could not update like', likeApiMissing: 'Like controls unavailable. Reload X and try again.',
       likeWait: 'X limited these requests. Try again in', seconds: 's',
       likedSuccess: 'Liked', unlikedSuccess: 'Like removed',
-      shortcuts: 'Keyboard shortcuts', shortcutLike: 'Like / unlike', shortcutNavigate: 'Previous / next item',
+      shortcuts: 'Keyboard shortcuts', shortcutLike: 'Like / unlike', shortcutNavigate: 'Previous / next item', shortcutSeek: 'Seek video −10 / +10 seconds',
       shortcutOpen: 'Open selected item', shortcutEnds: 'First / last loaded item', shortcutZoom: 'Zoom in / out (viewer)',
       shortcutFit: 'Reset zoom (viewer)', shortcutClose: 'Close viewer / gallery',
       shortcutTarget: 'In the grid, hover or focus a card to select it. Navigating to a video starts playback. In the viewer, shortcuts act on the open item.',
@@ -526,7 +531,7 @@
       likeFailed: 'Не удалось изменить лайк', likeApiMissing: 'Лайки недоступны. Перезагрузи X и попробуй снова.',
       likeWait: 'X ограничил эти запросы. Попробуй через', seconds: 'с',
       likedSuccess: 'Лайк поставлен', unlikedSuccess: 'Лайк убран',
-      shortcuts: 'Горячие клавиши', shortcutLike: 'Поставить / убрать лайк', shortcutNavigate: 'Предыдущий / следующий элемент',
+      shortcuts: 'Горячие клавиши', shortcutLike: 'Поставить / убрать лайк', shortcutNavigate: 'Предыдущий / следующий элемент', shortcutSeek: 'Перемотать видео на −10 / +10 секунд',
       shortcutOpen: 'Открыть выбранный элемент', shortcutEnds: 'Первый / последний загруженный элемент', shortcutZoom: 'Приблизить / отдалить (просмотр)',
       shortcutFit: 'Сбросить масштаб (просмотр)', shortcutClose: 'Закрыть просмотр / галерею',
       shortcutTarget: 'В сетке наведи мышь на карточку или выбери её клавиатурой. Переход к видео запускает воспроизведение. В просмотре клавиши действуют на открытое медиа.',
@@ -2916,7 +2921,7 @@ html.xg-lock { overflow: hidden !important; }
 .xg-lb-group-counter { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; padding: 3px 7px; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; color: #c1c7cb; font-size: 13px; white-space: nowrap; }
 .xg-lb-group-counter svg { width: 14px; height: 14px; fill: currentColor; }
 .xg-lb-stage { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
-.xg-lb-quick-like { position: absolute; top: 12px; left: 12px; z-index: 4; display: inline-flex; padding: 3px 9px; border: 1px solid rgba(255,255,255,.25); border-radius: 9999px; background: rgba(0,0,0,.75); color: #e7e9ea; font-size: 14px; }
+.xg-lb-quick-like { position: absolute; top: 8px; right: 46px; z-index: 6; display: inline-flex; align-items: center; height: 32px; box-sizing: border-box; padding: 3px 9px; border: 1px solid rgba(255,255,255,.25); border-radius: 9999px; background: rgba(0,0,0,.75); color: #e7e9ea; font-size: 14px; white-space: nowrap; }
 .xg-lb-quick-like .xg-like-button { margin: 0; }
 .xg-lb-quick-like svg { width: 19px; height: 19px; }
 .xg-lb-viewport { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -3038,7 +3043,8 @@ html.xg-lock { overflow: hidden !important; }
   .xg-lb-text { display: block; }
   .xg-lb-text-only { grid-template-rows: 53px minmax(0,1fr); }
   .xg-lb-text-only .xg-lb-drawer { width: calc(100% - 96px); }
-  .xg-lb-drawer-toggle { left: 12px; top: -38px; }
+  .xg-lb-drawer-toggle { left: auto; right: 12px; top: -38px; }
+  .xg-lb-quick-like { right: 52px; top: -38px; }
   .xg-lb.xg-lb-drawer-hidden { grid-template-columns: minmax(0,1fr); grid-template-rows: 53px minmax(0,1fr) 0px; }
   .xg-lb-text-only .xg-lb-prev { left: 2px; } .xg-lb-text-only .xg-lb-next { right: 2px; }
 }
@@ -3360,6 +3366,14 @@ html.xg-lock { overflow: hidden !important; }
           if (!e.repeat) { if (inViewer) this.copyLightboxPhoto(); else this.copySelectedPhoto(item); }
           return;
         }
+      }
+      if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        const video = this.preview?.video || (inViewer ? this.lb?.querySelector('.xg-lb-video') : null);
+        if (video && !video.hidden && Number.isFinite(video.currentTime) && Number.isFinite(video.duration) && video.duration > 0) {
+          consume();
+          video.currentTime = clamp(video.currentTime + (e.key === 'ArrowLeft' ? -10 : 10), 0, video.duration);
+        }
+        return;
       }
       if (modified) return;
       if (inViewer && e.key === 'Escape') { consume(); this.closeLightbox(); return; }
@@ -3705,6 +3719,7 @@ html.xg-lock { overflow: hidden !important; }
       const panel = el('div', 'xg-about xg-shortcuts');
       panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-label', T.shortcuts);
       const rows = [['L', T.shortcutLike], ['← / → · K / J', T.shortcutNavigate], ['Enter', T.shortcutOpen],
+        ['Ctrl+← / Ctrl+→', T.shortcutSeek],
         ['Home / End', T.shortcutEnds], ['I', T.togglePostDrawer], ['T', T.textToggle], ['D', T.download], ['O', T.open], ['C', T.openComments], ['+ / −', T.shortcutZoom], ['0', T.shortcutFit],
         ['Shift+C', T.copyPostUrl], ['Ctrl/Cmd+C', T.copyFull], ['Esc', T.shortcutClose], ['?', T.shortcuts]];
       panel.innerHTML = `<div class="xg-about-card">
@@ -5212,6 +5227,8 @@ html.xg-lock { overflow: hidden !important; }
       if (idx < 0) return;
       this.clearStitchedPhoto();
       this.lbStitchedItem = stitched;
+      const startTime = this.preview?.item === item && this.preview.media === item.media
+        && Number.isFinite(this.preview.video.currentTime) ? Math.max(0, this.preview.video.currentTime) : 0;
       this.stopPreview();
       if (!this.lb) {
         const lb = el('div', 'xg-lb');
@@ -5231,7 +5248,6 @@ html.xg-lock { overflow: hidden !important; }
             </div>
           </div>
           <div class="xg-lb-stage">
-            <div class="xg-lb-quick-like" hidden></div>
             <button class="xg-lb-nav xg-lb-prev" title="${T.prev} (← / K)" aria-label="${T.prev}" aria-keyshortcuts="ArrowLeft K">${ICONS.chevronLeft}</button>
             <div class="xg-lb-viewport">
               <img class="xg-lb-img" alt="">
@@ -5241,6 +5257,7 @@ html.xg-lock { overflow: hidden !important; }
             <button class="xg-lb-nav xg-lb-next" title="${T.next} (→ / J)" aria-label="${T.next}" aria-keyshortcuts="ArrowRight J">${ICONS.chevronRight}</button>
           </div>
           <aside class="xg-lb-drawer">
+            <div class="xg-lb-quick-like" hidden></div>
             <button class="xg-lb-drawer-toggle" type="button" aria-controls="xg-tweet-content" aria-keyshortcuts="I"></button>
           <div class="xg-lb-bottom" id="xg-tweet-content">
             <div class="xg-lb-text"></div>
@@ -5307,7 +5324,7 @@ html.xg-lock { overflow: hidden !important; }
       this.wheelAt = 0;
       this.root.append(this.lb);
       this.lightboxIndex = idx;
-      this.renderLightbox();
+      this.renderLightbox(startTime);
       this.lb.focus({ preventScroll: true });
     }
 
@@ -5417,7 +5434,7 @@ html.xg-lock { overflow: hidden !important; }
       if (this.lightboxIndex >= list.length - 3) this.maybeLoad();
     }
 
-    renderLightbox() {
+    renderLightbox(startTime = 0) {
       this.stopPreview();
       const list = this.visibleItems();
       const original = list[this.lightboxIndex];
@@ -5459,6 +5476,8 @@ html.xg-lock { overflow: hidden !important; }
         this.applyVolume(video, media);
         video.controls = media.kind !== 'gif';
         video.src = media.videoUrl;
+        // With no metadata yet, currentTime sets the browser's pending start position.
+        video.currentTime = startTime;
         video.play().catch(() => { /* autoplay may be blocked until the user interacts */ });
       } else {
         this.stopVideo();
