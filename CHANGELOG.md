@@ -4,6 +4,23 @@ The scripts remain the authoritative release history.
 
 ## Main script
 
+### 1.22.0 — 2026-11-28
+- Stitch every photo in a post into a single horizontal PNG from the first displayed attachment's badge.
+- Open the result in the viewer with zoom, copy and download controls. Hide the action for groups containing a GIF or video.
+
+### 1.21.8 — 2026-11-28
+- Retry unacknowledged artist-feed menu actions within the existing discovery timeout.
+- Report redacted native-control states and activation attempts in feed diagnostics.
+
+### 1.21.7 — 2026-11-28
+- Discover artist feeds through the new Posts → All menu as well as legacy profile tabs.
+- Match Relay feed requests by screen name while preserving profile and viewer isolation.
+- Wait for native profile controls to mount instead of failing immediately.
+
+### 1.21.6 — 2026-11-28
+- Show quoted media at full width with its original aspect ratio and sharper images.
+- Play quoted videos and GIFs on hover or selection, with seeking and shared sound controls.
+
 ### 1.21.5 — 2026-11-28
 - Isolate saved progress and like state by signed-in viewer, including delegated accounts.
 - Close stale galleries and discard pending reads and writes when the session changes.

@@ -36,6 +36,21 @@ function node(tag = 'div', name = '', html = '') {
       this.children.push(...xs);
       for (const x of xs) x.parentElement = this;
     },
+    insertBefore(child, before) {
+      const index = this.children.indexOf(before);
+      this.children.splice(index < 0 ? this.children.length : index, 0, child);
+      child.parentElement = this;
+    },
+    contains(child) {
+      return child === this || this.children.some(n => n.contains?.(child));
+    },
+    getBoundingClientRect() { return { top: 0, bottom: 200, left: 0, width: 300, height: 200 }; },
+    play() {
+      this.playCount = (this.playCount || 0) + 1;
+      return Promise.resolve();
+    },
+    pause() { this.paused = true; },
+    load() {},
     prepend(...xs) {
       this.children.unshift(...xs);
     },
@@ -57,6 +72,7 @@ function node(tag = 'div', name = '', html = '') {
     focus() {
       this.focused = true;
     },
+    scrollIntoView() {},
     querySelector(k) {
       if (!this.query.has(k)) this.query.set(k, node('button', k.slice(1)));
       return this.query.get(k);
@@ -91,6 +107,8 @@ function harness() {
       showText: true,
       multiMedia: 'all',
       showVideos: true,
+      sound: true,
+      volume: 0.4,
       hideDuplicates: true,
       replies: 'all',
     },
@@ -128,7 +146,7 @@ function harness() {
     },
     T: new Proxy({}, { get: (_, key) => key }),
     ICONS: { copies: 'copies', quote: 'quote', play: 'play' },
-    mediaUrl: (m, v) => `${m.base}?format=${m.ext}&name=${v}`,
+    mediaUrl: (m, v) => m.objectUrl || `${m.base}?format=${m.ext}&name=${v}`,
     formatCount: String,
     formatDate: () => 'date',
     formatDuration: () => '00:01',
@@ -304,6 +322,110 @@ test('post and quote have independent collapsed bodies; grid text previews conta
   assert.match(grid, /Long Long Long/);
   assert.match(grid, /Quote Quote Quote/);
 });
+
+test('quote media reserves its original aspect ratio and uses a finite fallback', () => {
+  const { ctx } = harness();
+  const tweet = ctx.normalizeTweet(raw('post', 'Post', raw('quoted', 'Quote', null, 2), 0));
+  Object.assign(tweet.quote.media[0], { w: 900, h: 1600 });
+  Object.assign(tweet.quote.media[1], { w: 0, h: NaN });
+  const html = ctx.postMarkup(tweet);
+  assert.match(html, /aspect-ratio:900\/1600/);
+  assert.match(html, /aspect-ratio:1\/1/);
+  assert.match(html, /name=large/);
+  assert.doesNotMatch(html, /aspect-ratio:(?:NaN|Infinity|0\/)/);
+});
+
+function quotedVideos(h, kinds = ['video', 'gif']) {
+  const tweet = h.ctx.normalizeTweet(raw('post', 'Post', raw('quote', 'Quote', null, kinds.length), 0));
+  tweet.quote.media.forEach((media, index) => Object.assign(media, { kind: kinds[index], videoUrl: `${index}.mp4` }));
+  h.g.addTweets([tweet, h.ctx.normalizeTweet(raw('next'))]);
+  const item = h.g.items[0];
+  const links = tweet.quote.media.map((media, index) => {
+    const link = node('a');
+    Object.assign(link.dataset, { xgQuoteDepth: '1', xgQuoteIndex: String(index) });
+    const img = node('img'); img.src = 'poster.jpg';
+    link.query.set('img', img);
+    link.query.set('.xg-play-center', node('span', 'xg-play-center'));
+    link.append(img); item.el.append(link);
+    return link;
+  });
+  item.el.querySelectorAll = () => links;
+  item.quotePreviews = h.g.bindQuoteMedia(item.el, tweet, item);
+  return { item, links };
+}
+
+test('selecting a quote card plays its video once and leaving the selection cleans up playback', () => {
+  const h = harness(), { item, links } = quotedVideos(h);
+  h.g.selectGridItem(item, { activate: true });
+  const video = h.g.preview?.video;
+  assert.ok(video, 'Keyboard selection must start the quoted video');
+  assert.equal(video.src, '0.mp4');
+  assert.equal(video.poster, 'poster.jpg');
+  assert.equal(video.muted, false);
+  assert.equal(video.volume, 0.4);
+  h.g.selectGridItem(item, { activate: true });
+  assert.equal(video.playCount, 1);
+  links[0].events.mouseleave();
+  assert.equal(h.g.preview.video, video, 'Keyboard selection owns playback until pointer input');
+  video.events.playing();
+  assert.equal(h.g.preview.seek.el.hidden, false);
+  const seek = h.g.preview.seek.el;
+  video.duration = 100;
+  const pointer = { button: 0, clientX: 150, pointerId: 1, preventDefault() {}, stopPropagation() {} };
+  seek.events.pointerdown(pointer);
+  assert.equal(video.currentTime, 50);
+  seek.events.pointermove({ ...pointer, clientX: 225 });
+  assert.equal(video.currentTime, 75);
+  h.ctx.document.elementFromPoint = () => links[0];
+  seek.events.pointerup(pointer);
+  assert.equal(h.g.preview.seeking, false);
+  assert.equal(video.playCount, 1, 'Seeking must not restart playback');
+  h.g.selectGridItem(h.g.items[1], { activate: true });
+  assert.equal(h.g.preview, null);
+  assert.equal(video.paused, true);
+  assert.equal(video.removed, true);
+});
+
+test('focusing another quoted attachment switches playback and keeps quoted GIFs silent', () => {
+  const h = harness(), { item, links } = quotedVideos(h);
+  links[0].events.mouseenter();
+  const first = h.g.preview.video;
+  links[1].events.focus();
+  item.el.events.focusin();
+  const gif = h.g.preview.video;
+  assert.equal(first.removed, true);
+  assert.equal(gif.src, '1.mp4');
+  assert.equal(gif.muted, true);
+  h.settings.volume = 0.7;
+  h.g.applySound();
+  assert.equal(gif.volume, 0.7);
+  assert.equal(gif.muted, true);
+  h.g.pointGridItem(h.g.items[1]);
+  assert.equal(gif.removed, true);
+});
+
+test('card selection does not start a quoted video hidden below clipped text', () => {
+  const h = harness(), { item, links } = quotedVideos(h);
+  for (const link of links) link.getBoundingClientRect = () => ({ top: 500, bottom: 800 });
+  h.g.selectGridItem(item, { activate: true });
+  assert.ok(!h.g.preview, 'Hidden quote media must not play audibly without a visible player');
+});
+
+test('quoted videos play in the viewer and stop when the post drawer is hidden', () => {
+  const h = harness(), { item, links } = quotedVideos(h, ['video']);
+  const lb = node(), host = lb.querySelector('.xg-lb-text');
+  lb.append(host); host.append(links[0]); host.querySelectorAll = () => links;
+  h.g.lb = lb; h.g.lightboxIndex = 0;
+  h.g.bindQuoteMedia(host, item.tweet);
+  links[0].events.click({ button: 0, preventDefault() {}, stopPropagation() {} });
+  const video = h.g.preview?.video;
+  assert.ok(video, 'Quoted media must remain playable inside the viewer');
+  assert.equal(video.src, '0.mp4');
+  h.settings.showViewerPost = false;
+  h.g.renderPostDrawer();
+  assert.equal(h.g.preview, null);
+  assert.equal(video.removed, true);
+});
 test('show-more availability follows actual overflow; each expansion changes only its own body', () => {
   const { ctx } = harness(),
     first = node(),
@@ -360,7 +482,8 @@ test('media cards show first nonempty text line, quote indicator and an index bu
         .children.find(n => n.className === 'xg-card-text-line').textContent,
       'First line',
     );
-    assert.ok(item.el.children.includes(item.countBadge));
+    assert.ok(item.el.contains(item.countBadge));
+    assert.ok(!item.el.children.find(n => n.className === 'xg-media').contains(item.countBadge));
     assert.equal(item.countBadge.tag, 'button');
     assert.equal(item.countBadge.attrs['aria-expanded'], 'true');
     assert.ok(item.el.children.some(n => n.className === 'xg-quote-indicator'));
@@ -394,6 +517,156 @@ test('index badge collapses to the first visible attachment, selects it, and exp
   assert.equal(clicked.el.hidden, true);
   assert.equal(h.g.selectedItem, second);
   assert.equal(second.countBadge.focused, true);
+});
+
+test('stitch action belongs to the first displayed photo and never appears on mixed groups', () => {
+  const h = harness();
+  const photos = h.ctx.normalizeTweet(raw('photos', 'Post', null, 3));
+  const video = h.ctx.normalizeTweet(raw('video', 'Post', null, 2));
+  video.media[1].kind = 'video';
+  const gif = h.ctx.normalizeTweet(raw('gif', 'Post', null, 2));
+  gif.media[1].kind = 'gif';
+  h.g.addTweets([photos, video, gif, h.ctx.normalizeTweet(raw('single'))]);
+  const [first, second, third] = h.g.items;
+  assert.ok(first.stitchButton);
+  assert.equal(first.stitchButton.hidden, false);
+  assert.equal(second.stitchButton.hidden, true);
+  assert.equal(third.stitchButton.hidden, true);
+  assert.ok(first.countBadge.parentElement.contains(first.stitchButton));
+  assert.ok(h.g.items.slice(3).every(item => !item.stitchButton));
+  h.settings.showVideos = false;
+  first.el.dataset.xgHide = 'saved';
+  h.g.layout();
+  assert.equal(second.stitchButton.hidden, false);
+  assert.ok(h.g.items.slice(3).every(item => !item.stitchButton));
+  h.settings.multiMedia = 'collapse';
+  h.g.cardSelections.set(photos.id, third.id);
+  h.g.layout();
+  assert.equal(third.stitchButton.hidden, false);
+  let stitched = null;
+  h.g.stitchPostGroup = item => { stitched = item; };
+  third.stitchButton.events.click({ preventDefault() {}, stopPropagation() {} });
+  assert.equal(stitched, third);
+  assert.equal(h.g.cardSelections.get(photos.id), third.id);
+});
+
+function stitchViewer() {
+  const h = harness(), revoked = [], copies = [], downloads = [], synced = [], notices = [];
+  const blob = new Blob(['PNG'], { type: 'image/png' });
+  h.ctx.URL = { createObjectURL: () => 'blob:stitched', revokeObjectURL: url => revoked.push(url) };
+  h.ctx.LightboxZoom = class { setMedia(w, height) { this.size = [w, height]; } reset() {} };
+  h.ctx.stitchPhotos = async () => ({ blob, w: 300, h: 400 });
+  h.ctx.photoPng = async media => media.blob;
+  h.ctx.ClipboardItem = class { constructor(data) { this.data = data; } };
+  h.ctx.navigator = { clipboard: { write: async items => copies.push(await items[0].data['image/png']) } };
+  h.ctx.downloadItem = item => downloads.push(item);
+  h.ctx.showLikeNotice = message => notices.push(message);
+  h.g.syncGridToViewer = item => synced.push(item);
+  h.g.addTweets([h.ctx.normalizeTweet(raw('photos', 'Post', null, 2))]);
+  h.g.maybeLoad = () => {};
+  return { ...h, blob, revoked, copies, downloads, synced, notices };
+}
+
+test('unusable video, GIF or photo attachments prevent stitching a partial group', async () => {
+  for (const type of ['video', 'animated_gif', 'photo']) {
+    const h = stitchViewer();
+    const post = raw(`missing-${type}`, 'Post', null, 3);
+    const missing = post.legacy.extended_entities.media[2];
+    missing.type = type;
+    if (type === 'photo') delete missing.media_url_https;
+    const tweet = h.ctx.normalizeTweet(post);
+    assert.equal(tweet.media.length, 2, 'The unusable attachment is omitted by the existing parser');
+    h.g.addTweets([tweet]);
+    const first = h.g.items.find(item => item.tweet === tweet);
+    assert.ok(!first.stitchButton);
+    await h.g.stitchPostGroup(first);
+    assert.equal(h.g.lightboxIndex, -1);
+  }
+});
+
+test('collapsed viewer navigation keeps the stitch action on the newly displayed card after closing', () => {
+  const h = stitchViewer(), [first, second] = h.g.items;
+  delete h.g.syncGridToViewer;
+  h.settings.multiMedia = 'collapse';
+  h.g.layout();
+  h.g.openLightbox(first);
+  h.g.stepLightbox(1);
+  h.g.closeLightbox();
+  assert.equal(first.el.hidden, true);
+  assert.equal(second.el.hidden, false);
+  assert.equal(second.stitchButton.hidden, false);
+});
+
+test('stitched viewer displays the generated PNG, copies and downloads it, and restores ordinary photos on navigation', async () => {
+  const h = stitchViewer(), first = h.g.items[0];
+  await h.g.stitchPostGroup(first);
+  assert.equal(h.g.lightboxItem().media.blob, h.blob);
+  assert.equal(h.g.lb.querySelector('.xg-lb-img').src, 'blob:stitched');
+  assert.equal(h.g.lb.querySelector('.xg-lb-search').hidden, true);
+  assert.equal(h.g.lb.querySelector('.xg-lb-copy').hidden, false);
+  assert.equal(h.g.lb.querySelector('.xg-lb-dl').hidden, false);
+  assert.equal(h.g.lb.querySelector('.xg-lb-group-counter').attrs['aria-label'], 'stitched');
+  assert.deepEqual(h.g.zoom.size, [300, 400]);
+  assert.equal(h.synced.at(-1), first);
+  assert.equal(h.g.visibleItems().length, 2);
+  h.g.loadLightboxOriginal();
+  assert.equal(h.g.lb.querySelector('.xg-lb-img').src, 'blob:stitched');
+  await h.g.copyLightboxPhoto();
+  assert.deepEqual(h.copies, [h.blob]);
+  const download = h.g.lb.querySelector('.xg-lb-dl');
+  download.events.click({ currentTarget: download });
+  assert.equal(h.downloads[0].media.blob, h.blob);
+  h.g.stepLightbox(1);
+  assert.equal(h.g.lightboxItem(), h.g.items[1]);
+  assert.deepEqual(h.revoked, ['blob:stitched']);
+  assert.equal(h.g.lb.querySelector('.xg-lb-search').hidden, false);
+  assert.ok(!h.g.lb.querySelector('.xg-lb-img').src.startsWith('blob:'));
+});
+
+test('closing a stitched viewer releases its image and returns focus to the original card', async () => {
+  const h = stitchViewer(), first = h.g.items[0];
+  await h.g.stitchPostGroup(first);
+  let selected;
+  h.g.selectGridItem = item => { selected = item; };
+  h.g.closeLightbox();
+  assert.equal(h.g.lbStitchedItem, null);
+  assert.deepEqual(h.revoked, ['blob:stitched']);
+  assert.equal(selected, first);
+});
+
+test('navigation, closing, a new gallery session, or another stitch request cancels a pending stitch', async () => {
+  for (const action of ['open', 'close', 'session', 'replace']) {
+    const h = stitchViewer(), first = h.g.items[0];
+    let finish, current;
+    h.ctx.stitchPhotos = (media, isCurrent) => {
+      assert.equal(media, first.tweet.media);
+      current = isCurrent;
+      return new Promise(resolve => { finish = resolve; });
+    };
+    const pending = h.g.stitchPostGroup(first);
+    assert.equal(first.stitchButton.disabled, true);
+    assert.equal(current(), true);
+    if (action === 'open') h.g.openLightbox(h.g.items[1]);
+    if (action === 'close') h.g.closeLightbox();
+    if (action === 'session') h.g.session++;
+    if (action === 'replace') h.g.stitchRequest = {};
+    assert.equal(current(), false);
+    finish({ blob: h.blob, w: 300, h: 400 });
+    await pending;
+    assert.ok(!h.g.lbStitchedItem);
+    assert.equal(first.stitchButton.disabled, false);
+    assert.deepEqual(h.revoked, [], 'Cancelled work must not allocate a viewer URL');
+  }
+});
+
+test('failed composition resets the badge and offers a localized retry message', async () => {
+  const h = stitchViewer(), first = h.g.items[0];
+  h.ctx.stitchPhotos = async () => { throw new Error('Image failed'); };
+  await h.g.stitchPostGroup(first);
+  assert.deepEqual(h.notices, ['stitchFailed']);
+  assert.equal(first.stitchButton.disabled, false);
+  assert.equal(first.stitchButton.attrs['aria-busy'], undefined);
+  assert.equal(h.g.lightboxIndex, -1);
 });
 test('T toggles captions on physical key including Russian layout and ignores typing and repeat', () => {
   const h = harness();

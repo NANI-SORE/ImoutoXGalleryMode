@@ -12,6 +12,7 @@ Use this checklist after installing an update. It covers the parts that automate
 
 - [ ] Open **Gallery** on the artist's profile. Photos and videos should appear, and the toolbar should fit the window.
 - [ ] Try **Auto**, **Media**, **Posts** and **Feed**. Media and Posts should show the artist's own media; Feed may also show reposts and text posts.
+- [ ] On the newer X layout, choose **Feed** while native **Posts** is selected. Discovery should select **Posts → All**, close the native menu and load the artist's feed. Repeat after opening another profile; its cards must belong to that profile. Closing Gallery during discovery should close any menu it opened.
 - [ ] Open Gallery on Home. Switch between **For you** and **Following**, then choose **Refresh feed**. Each switch or refresh should start that feed again.
 - [ ] Scroll through several pages. If loading pauses, **Load more** should continue while keeping existing cards. On Home, **Refresh feed** should start over. Repeated or filtered pages should not cause an endless loading loop.
 - [ ] Change columns, layout, video visibility, duplicate hiding and reply filters. Cards should remain usable in both masonry and aligned rows. Controls that would reorder a feed should be disabled there.
@@ -21,9 +22,13 @@ Use this checklist after installing an update. It covers the parts that automate
 - [ ] Open a photo. Use the wheel or `+` / `-` to zoom, drag to pan, and press **0** to fit it again. Try a pinch gesture if your device supports it.
 - [ ] Move between items quickly with the arrow keys or **Shift+wheel**. The selected item should update immediately, even if the sharper image is still loading. A previous image should never replace the current one.
 - [ ] Preview a video by hovering over it, then by selecting it with the keyboard. Check playback, seeking, sound and volume. Native video controls should still work in the lightbox.
+- [ ] Open quotes with portrait and landscape media, including several attachments. Media should fill the quote width without cropping. Select a feed quote card with the keyboard, then hover or focus individual quoted videos and GIFs. Check playback, seeking and shared volume in the grid and lightbox; GIFs must stay silent. Moving to another card, closing the viewer or hiding its post panel should stop the old player.
 - [ ] Open a post with long text or a long quote. **Show more** should appear when the text fills most of the window. Post and quote text should expand independently.
 - [ ] Press **I** to hide and show the lightbox's text panel. The like control should remain available. Press **T** to hide and show grid captions; hovering or focusing a caption should expand it.
 - [ ] On a post with several attachments, select a later attachment and click its index badge to collapse the group. The first attachment still visible after filtering should represent the group. Expand it again and check the post outline and attachment counter.
+- [ ] On a photo-only post, click **Stitch all photos** on the first displayed card's badge. All attachments should form one horizontal image in order without cropping. Try different photo heights, collapsed groups and hidden duplicates. The badge's separate count button should still collapse and expand the group. After moving between collapsed attachments in the viewer and closing it, the displayed card should retain the stitch button.
+- [ ] Copy and download the stitched image using both buttons and keyboard shortcuts, then paste/open the PNG and verify that all attachments are present. Zoom should keep the stitched image; next/previous should return to ordinary attachments. Close the viewer during loading and verify that it stays closed. A failed photo load should leave the badge ready to retry.
+- [ ] Check a group containing a photo and a video or GIF. It must have no stitch button, including with **Videos** disabled. Repeat in both layouts, languages and themes.
 - [ ] Click empty space around the lightbox media. It should close and return focus to the selected grid card. Dragging to pan or using media controls should keep it open.
 
 ## Likes, shortcuts and copying
@@ -50,6 +55,7 @@ Saved positions from versions before viewer isolation are intentionally not rest
 
 - [ ] Open **?** and use **Tab** to reach both Close and **Copy diagnostics**. Press **Esc**. Focus should return to the gallery.
 - [ ] Choose **Copy diagnostics** and paste the report into a text editor. It should contain technical operation names, counts, timings and response structure. It should not contain account names or IDs, post text, request/media URLs, cookies, tokens or cursor values. If copying is unavailable, a JSON file should download instead.
+- [ ] For artist-feed discovery failures, check the `discovery-controls` and `discovery-action` events. They should show only fixed control/action names, booleans and attempt counts; native menu IDs, labels and links must remain private.
 - [ ] Check menus, About, link settings and help in both languages. Labels, tooltips and messages should use the selected language; posts and account names should stay as written by their authors.
 
 ## Optional failure checks
