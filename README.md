@@ -44,7 +44,7 @@ The **Gallery** tab appears in the profile tab bar on both the old and the new X
 ## Installation
 
 1. Install a userscript manager: [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/).
-2. Open the [main script install link](https://raw.githubusercontent.com/ImoutoChan/ImoutoXGalleryMode/master/x-gallery-mode.user.js) and confirm installation, or open [`x-gallery-mode.user.js`](x-gallery-mode.user.js) from a local copy of this repository. Disable any other installed copy, then reload X.
+2. Open the [main script install link](https://raw.githubusercontent.com/NANI-SORE/ImoutoXGalleryMode/personal-fork/x-gallery-mode.user.js) and confirm installation, or open [`x-gallery-mode.user.js`](x-gallery-mode.user.js) from a local copy of this repository. Disable any other installed copy, then reload X.
 3. Sign in to X, open a profile or Home, and click **Gallery**.
 
 The userscript manager checks this repository for updates on its usual schedule. Use **Check for userscript updates** in the manager to check immediately. Both scripts carry `@updateURL` and `@downloadURL` for the raw files on `master`.
