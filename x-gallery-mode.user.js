@@ -2,7 +2,7 @@
 // @name         X Gallery Mode
 // @name:ru      X Галерея
 // @namespace    imouto.x-gallery-mode
-// @version      1.22.0
+// @version      1.22.1
 // @description  Fullscreen X/Twitter gallery for profiles and For you / Following feeds: photos, videos, text and quotes, likes, zoom/pan, keyboard controls, original downloads, clipboard copying and saved artist progress.
 // @description:ru  Полноэкранная галерея профилей и лент X/Twitter: фото, видео, текст и цитаты, лайки, масштабирование, горячие клавиши, скачивание оригиналов, копирование изображений и ссылок, сохранение позиции у авторов.
 // @author       ImoutoChan, NaniDeagle
@@ -27,6 +27,11 @@
 
 /*
   Changelog
+
+  1.22.1 — 2026-11-28
+    • Recognize Relay's HomeLatestTimelineQuery as Following during capture and late-start recovery.
+    • Recover Home feeds when an already-selected native tab does not issue a fresh request.
+    • Retry unacknowledged Home tab selections and report bounded native reactivation attempts.
 
   1.22.0 — 2026-11-28
     • Stitch a photo-only post into one horizontal PNG from its first displayed attachment's badge.
@@ -407,7 +412,7 @@
 
   // Shown in the About dialog. VERSION and UPDATED must match @version and the newest changelog entry;
   // tests/gallery.test.js fails when they drift apart.
-  const VERSION = '1.22.0';
+  const VERSION = '1.22.1';
   const UPDATED = '2026-11-28';
   const REPO_URL = 'https://github.com/ImoutoChan/ImoutoXGalleryMode';
   const LOGO = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz48c3ZnIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDMxLjM0IDI3LjI3Ij48ZGVmcz48c3R5bGU+LmR7ZmlsbDojZmZmO30uZXtmaWxsOiMyMzFmMjA7fTwvc3R5bGU+PC9kZWZzPjxnIGlkPSJhIi8+PGcgaWQ9ImIiPjxnIGlkPSJjIj48Zz48cGF0aCBjbGFzcz0iZSIgZD0iTTE5Ljk2LC44MmgwYy0xLjY2LC42LTMuMjMsMS42LTQuNDQsMi44NmgwYy0uOTYtMS4yMy0yLjQyLTIuMi00LjA0LTIuODRoMEM2LjA2LTEuNjYtMS43NywxLjU4LC4zNiw5LjR2LjAzYy41NiwxLjc4LDEuODQsNC4yOCw0LjE3LDZ2MGgwYzMuMTksMi4zMywxMC4zMiw4LjksMTEuMDgsMTEuODNoMGMuODEtMy4yNyw2LjcyLTcuMjgsMTEuMDctMTEuNTZoMGMyLjA0LTIsMy43My00LjA4LDQuMzYtNi4yMUMzMi44MSwyLjQ3LDI2LjAzLTEuOTEsMTkuOTYsLjgyWiIvPjxwYXRoIGNsYXNzPSJkIiBkPSJNMTkuOTcsLjgyYy0xLjY3LC42LTMuMjMsMS42LTQuNDUsMi44Ni0uOTYtMS4yMi0yLjQxLTIuMi00LjA0LTIuODNDNi4wNS0xLjY3LTEuNzcsMS41OCwuMzYsOS40YzAsLjAxLDAsLjAyLDAsLjAyLC41NywxLjc4LDEuODUsNC4yOCw0LjE4LDYuMDEsMS41OSwxLjE3LDQuMTgsMy4zOSw2LjQ2LDUuNjksMi4yNywyLjMsNC4yNSw0LjY4LDQuNjMsNi4xNCwuNC0xLjY0LDIuMDgtMy40Niw0LjItNS40LDIuMTMtMS45NSw0LjctNC4wMiw2Ljg3LTYuMTYsMi4wNi0yLjAxLDMuNzMtNC4wOCw0LjM3LTYuMkMzMi44MSwyLjQ3LDI2LjA0LTEuOTEsMTkuOTcsLjgyWm0tLjMsMS41MmMuMTMsLjEsMS45NCwxLjg3LDMuMjIsNi44NS0uNjgsMS4wOC0yLjA2LDMuMTItMi43Niw0LjE1LDEuMzUtMi40Mi0zLjktOC42Ni0zLjktOC42NiwxLTEuMDUsMi4wNy0xLjgzLDMuNDQtMi4zM1ptLTcuNzcsLjA3YzEuMjksLjUyLDIuMTgsMS4xOSwyLjk0LDIuMTgsMCwwLTQuODQsNS4xNS00Ljg5LDcuNDItLjY3LTEuMDctMS4wOS0xLjUyLTEuNzEtMi43NiwuNTEtMS43NCwxLjk3LTUuNTUsMy42Ny02Ljg0Wm0tMS45Ni0uOTJjLS4zLC4xMi0yLjMsMS4wMS01LjQsMy4zNkMxLjc0LDYuOTksMS4zMiw3LjUsMS4yNCw3Ljc5LC40MiwyLjI3LDYuMjcsMCw5Ljk0LDEuNVpNMS44NCw5LjY5Yy4wOS0uMywuNTctMS44NCwzLjQzLTQsMy4yNy0yLjUsNS41MS0zLjU3LDUuNTktMy42LTEuODEsMS4zNy0zLjAzLDQuOTMtMy41OCw2Ljc5LS40MSwxLjA1LTEuNTgsMi43Mi0yLjE0LDUuMzYtMS45My0xLjQ0LTIuODItMy4wNi0zLjMtNC41NFptMTMuMTEsMTQuOTFjLS42MS0yLjQzLTguOTUtOS41MS04Ljk1LTkuNTEsLjU4LTIuNzIsMS4zLTMuMTQsMS43MS00LjM0LDIuNjEsNC43Nyw3LjEyLDkuNjgsNy4yNCwxMy44NFptLTQuMzQtMTEuMzVjLjA1LTIuMzYsNC45Mi03Ljg0LDQuOTItNy44NCwxLjc0LDIuNzUsMi42OSw0LjAyLDMuMyw1LjI5LDIuMjcsNC43OC0xLjYyLDQuMzctMi45NywxMi43LTEuMDItMy41Ny0zLjEyLTYuMTgtNS4yNC0xMC4xNVptNS45OCwxMS4xMWMxLjUyLTcuNTcsNC4yNy05Ljk3LDYuODItMTQuMjcsMS4wMywxLjcyLDEuNCwyLjk5LDEuODgsNS4zLTMuNTcsMy41NS04LjA1LDYuMjYtOC43LDguOTdabTkuNTctOS43N2MtLjQ3LTIuMzEtMS4wOC0zLjkxLTIuMTEtNS42NC0xLjItNC42NS0zLjA0LTYuNC0zLjM3LTYuNjgsMy4zNywxLjk1LDcuNzksNC4xMyw5LjA3LDcuMTctLjUyLDEuNzYtMS45MSwzLjQ5LTMuNTksNS4xNVptMy45Ni02LjQyYy0xLjI2LTIuOTktNS40OS00LjcxLTguODItNi42NCw0LjYyLTEuOTgsOS41NCwyLjA3LDguODIsNi42NFoiLz48cGF0aCBjbGFzcz0iZCIgZD0iTTE1LjMyLDYuMjRjMCwxLjM3LS44NywyLjY1LTEuMDYsMy4wMS0zLjIyLDQuNDgtLjYsNy4xMiwxLjA1LDExLjE5LDUuMDctOC44MSwyLjMxLTYuNTQsMC0xNC4yWm0uMDgsNy40OWMtLjQ4LC45Mi0uNjksMi4xNi0uNjYsMy4zNy0uOTMtMS45My0xLjczLTMuNTEtLjA1LTUuODgsLjEzLS4yNCwuNjktMS4wNywuNjktMS45NiwxLjM5LDQuNjEsMi45OCwzLjc3LC41OCw4LjE3LC4xMS0xLjM1LS4wOC0yLjc2LS41Ni0zLjdaIi8+PC9nPjwvZz48L2c+PC9zdmc+';
@@ -1136,7 +1141,7 @@
       } catch { return null; }
     },
     // Only fixed, public operation names are useful here. URLs can contain arbitrary identifiers.
-    operations: new Set(['HomeTimeline', 'HomeLatestTimeline', 'UserTweets', 'UserMedia', 'UserPhotoTimeline',
+    operations: new Set(['HomeTimeline', 'HomeLatestTimeline', 'HomeLatestTimelineQuery', 'UserTweets', 'UserMedia', 'UserPhotoTimeline',
       'UserOriginalsTimeline', 'UserByScreenName', 'TweetResultByRestId']),
     schemaKeys: new Set(`data home home_timeline_urt home_timeline timeline timeline_response user result results
       instructions entries entry content item itemContent item_type itemType entryType entryId entry_id items
@@ -1210,7 +1215,7 @@
       request-schema native-response response-not-json response-schema native-rate-limit request-not-recognized-as-home
       feed-not-associated request-template native-observer-or-network-error xhr-observer-error native-network-error
       observer-installed template-cache-hit discovery-start discovery-controls discovery-action discovery-scroll discovery-timeout gallery-request
-      menu tab select-tab open-menu select-all
+      menu tab select-tab open-menu select-all switch-away return-tab
       gallery-response page-parse-failed unresolved-repost-schema page-parsed gallery-error gallery-load-start grid-added
       pagination-paused null [redacted] [budget] [number] [boolean] [undefined] [object] <redacted> <field> <id>`
       .split(/\s+/).concat(['[other API read]', '[not a feed read]', '[no numeric code]'])),
@@ -1329,8 +1334,9 @@
   }
 
   function namedHomeFeed(url) {
+    // Relay's following-preload artifact uses the Query suffix; legacy X omits it.
     return /\/UserTweets$/i.test(url.pathname) ? 'artist'
-      : /\/(?:HomeLatestTimeline|Following\w*)$/i.test(url.pathname) ? 'following'
+      : /\/(?:HomeLatestTimeline(?:Query)?|Following\w*)$/i.test(url.pathname) ? 'following'
       : /\/(?:HomeTimeline|ForYou\w*)$/i.test(url.pathname) ? 'for-you' : null;
   }
 
@@ -1440,6 +1446,7 @@
 
   const HomeFeed = {
     templates: new Map(), cooldowns: new Map(), failures: new Map(), account: null, nativeFetch: null,
+    homeDiscovery: null,
     resourceAfter: -Infinity, reportedResources: new Set(), rejectedResources: new Set(), missingResourceParameters: new Set(),
     syncAccount() {
       const key = ViewerSession.current();
@@ -1638,6 +1645,8 @@
     async template(feed, signal, userId = null, screenName = null) {
       signal.throwIfAborted();
       const account = this.syncAccount();
+      const discovery = {};
+      if (feed !== 'artist') this.homeDiscovery = discovery;
       this.checkCooldown(feed);
       const matches = template => template && (feed !== 'artist' || matchesArtistTemplate(template, userId, screenName));
       if (matches(this.templates.get(feed))) { FeedDiagnostics.record('template-cache-hit', { feed }); return this.templates.get(feed); }
@@ -1648,6 +1657,7 @@
       FeedDiagnostics.record('discovery-start', { feed, nativeTabs: Boolean(nativeTabs()) });
       const profile = location.pathname.split('/')[1]?.toLowerCase();
       let menuTrigger = null, activated = false, activationAttempts = 0, nextActivationAttempt = 0, lastControls = null;
+      let homeRefresh = null, tabAttempts = 0, homeRefreshAfter = 18;
       const scrollPositions = new Map();
       let scrollAttempts = 0, nextScrollAttempt = 3;
       try {
@@ -1661,7 +1671,7 @@
           const current = nativeTabs();
           if (matches(this.templates.get(feed))) return this.templates.get(feed);
           // Let native controls mount, then use X's own navigation and request options.
-          if (current && !activated) {
+          if (current && (!activated || feed !== 'artist')) {
             const target = current.tabs[feed === 'following' ? 1 : 0];
             if (current.menuPath) {
               const menuId = target.getAttribute('aria-controls');
@@ -1689,9 +1699,33 @@
                 if (all) all.click();
                 else { menuTrigger = target; target.click(); }
               }
-            } else {
+            } else if (feed === 'artist') {
               FeedDiagnostics.record('discovery-controls', { feed, control: 'tab', selected: current.feed === feed, attempt });
               target.click(); activated = true;
+            } else {
+              const selected = current.feed === feed;
+              const controls = { feed, control: 'tab', selected, activationAttempts };
+              const controlsKey = JSON.stringify(controls);
+              if (controlsKey !== lastControls) {
+                FeedDiagnostics.record('discovery-controls', { ...controls, attempt }); lastControls = controlsKey;
+              }
+              // A selected tab can serve only cached posts. After scrolling has had time to
+              // request another page, make one native round trip to trigger a fresh feed read.
+              if (!homeRefresh && selected && scrollAttempts !== 1 && attempt >= homeRefreshAfter) {
+                homeRefresh = 'away'; nextActivationAttempt = attempt + 3;
+                activationAttempts++;
+                FeedDiagnostics.record('discovery-action', { feed, action: 'switch-away', activationAttempts, attempt });
+                current.tabs[feed === 'following' ? 0 : 1].click();
+              } else if (homeRefresh === 'away' && (!selected || attempt >= nextActivationAttempt)) {
+                // Observe the other tab before returning, but do not get stuck if its click was ignored.
+                homeRefresh = 'return'; tabAttempts = 0; nextActivationAttempt = attempt;
+              }
+              if (homeRefresh !== 'away' && (tabAttempts === 0 || !selected)
+                  && tabAttempts < 6 && attempt >= nextActivationAttempt) {
+                tabAttempts++; activationAttempts++; nextActivationAttempt = attempt + 3;
+                FeedDiagnostics.record('discovery-action', { feed, action: homeRefresh ? 'return-tab' : 'select-tab', activationAttempts, attempt });
+                target.click();
+              }
             }
           }
           // Some X clients keep their own fetch reference, so also notice newly completed GETs.
@@ -1714,6 +1748,7 @@
               FeedDiagnostics.record('discovery-scroll', { feed, attempt });
               scroller.scrollTop = scroller.scrollHeight;
               scrollAttempts++; nextScrollAttempt = attempt + 12;
+              if (scrollAttempts === 2) homeRefreshAfter = attempt + 3;
             }
           }
           await new Promise((resolve, reject) => {
@@ -1725,6 +1760,12 @@
         FeedDiagnostics.record('discovery-timeout', { feed, activeFeed: nativeTabs()?.feed || null, activationAttempts });
         throw new ApiError(this.missingResourceParameters.has(feed) ? T.homeRequestMissing : T.homeUnavailable);
       } finally {
+        // Cancellation or a late response can finish discovery between the two tab clicks.
+        // Never navigate a different page or a newly signed-in viewer during cleanup.
+        if (homeRefresh && this.homeDiscovery === discovery && account === this.syncAccount() && /^\/home\/?$/.test(location.pathname)) {
+          const current = nativeHomeTabs();
+          if (current && current.feed !== feed) current.tabs[feed === 'following' ? 1 : 0].click();
+        }
         for (const [scroller, previous] of scrollPositions) if (scroller.isConnected) scroller.scrollTop = previous;
         if (menuTrigger?.isConnected && menuTrigger.getAttribute('aria-expanded') === 'true') menuTrigger.click();
       }

@@ -617,6 +617,104 @@ test('native discovery learns the requested tab and completes automatically; ref
   assert.equal(h.calls.length, count);
 });
 
+test('late-start Following discovery loads cards when the selected native tab does not refetch', async () => {
+  const h = harness();
+  h.document.readyState = 'complete';
+  resourceTiming(h);
+  h.g.homeFeed = 'following';
+  let selected = 1;
+  const clicks = [];
+  h.tabs.forEach((tab, index) => {
+    tab.getAttribute = key => key === 'aria-selected' ? String(selected === index) : null;
+    tab.click = () => {
+      clicks.push(index);
+      if (selected === index) return; // A cached selected tab ignores another click.
+      selected = index;
+      h.responses.push(new Response(JSON.stringify(page([raw(index ? 'native-following' : 'native-for-you')]))));
+      h.window.fetch(index ? 'https://api.x.com/graphql/current/HomeLatestTimeline' : endpoint, {
+        method: 'POST',
+        body: JSON.stringify({ variables: { count: 20 } }),
+      });
+    };
+  });
+  h.HomeFeed.install();
+  const nativeFetch = h.HomeFeed.nativeFetch;
+  h.HomeFeed.nativeFetch = (input, init) => {
+    if (init?.signal) h.responses.push(new Response(JSON.stringify(page([raw('following-card')]))));
+    return nativeFetch(input, init);
+  };
+  const pending = h.g.loadMore();
+  for (let i = 0; i < 41; i++) await h.flush();
+  await pending;
+  assert.equal(h.g.error, undefined, h.g.error?.message);
+  assert.equal(h.g.items.length, 1);
+  assert.equal(h.g.items[0].tweet.id, 'following-card');
+  assert.equal(selected, 1, 'discovery leaves the requested native feed selected');
+  assert.deepEqual(clicks, [1, 0, 1], 'only one native tab round trip is needed');
+  assert.match(h.calls.at(-1)[0], /HomeLatestTimeline$/);
+  assert.equal(h.document.scrollingElement.scrollTop, 10);
+});
+
+test('Home discovery retries tab activation until native selection acknowledges the click', async () => {
+  const h = harness();
+  let clicks = 0;
+  h.tabs[1].click = () => {
+    if (++clicks < 3) return; // Controls mounted before their handlers hydrated.
+    h.tabs[1].getAttribute = () => 'true';
+    h.tabs[0].getAttribute = () => 'false';
+    h.responses.push(new Response(JSON.stringify(page())));
+    h.window.fetch('https://api.x.com/graphql/current/HomeLatestTimeline', {
+      method: 'POST',
+      body: JSON.stringify({ variables: { count: 20 } }),
+    });
+  };
+  h.HomeFeed.install();
+  const pending = h.HomeFeed.template('following', new AbortController().signal).catch(error => error);
+  for (let i = 0; i < 41; i++) await h.flush();
+  const result = await pending;
+  assert.equal(result.url, 'https://api.x.com/graphql/current/HomeLatestTimeline', result.message);
+  assert.equal(clicks, 3);
+});
+
+for (const finish of ['abort', 'late-template', 'route-change', 'account-change', 'new-discovery', 'timeout']) {
+  test(`Home reactivation restores the requested tab only in its own page and session: ${finish}`, async () => {
+    const h = harness(), controller = new AbortController();
+    let selected = 1;
+    const clicks = [];
+    h.tabs.forEach((tab, index) => {
+      tab.getAttribute = key => key === 'aria-selected' ? String(selected === index) : null;
+      tab.click = () => { clicks.push(index); selected = index; };
+    });
+    h.HomeFeed.install();
+    const pending = h.HomeFeed.template('following', controller.signal).catch(error => error);
+    for (let i = 0; i < 41 && selected === 1; i++) await h.flush();
+    assert.equal(selected, 0, 'recovery temporarily activates the other feed');
+    assert.equal(h.FeedDiagnostics.events.filter(event => event.event === 'discovery-scroll').length, 2);
+    if (finish === 'route-change') h.ctx.location.pathname = '/some-artist';
+    if (finish === 'account-change') h.document.cookie = 'twid=u2; ct0=new-session';
+    if (finish === 'late-template') {
+      h.HomeFeed.templates.set('following', tpl(h, 'https://api.x.com/graphql/current/HomeLatestTimeline'));
+    } else if (finish !== 'timeout') {
+      controller.abort();
+      if (finish === 'new-discovery') {
+        h.HomeFeed.templates.set('for-you', tpl(h));
+        await h.HomeFeed.template('for-you', new AbortController().signal);
+      }
+    }
+    for (let i = 0; i < 41; i++) await h.flush();
+    const result = await pending;
+    const restore = ['abort', 'late-template', 'timeout'].includes(finish);
+    assert.equal(selected, restore ? 1 : 0);
+    assert.deepEqual(clicks, restore ? [1, 0, 1] : [1, 0]);
+    assert.equal(h.document.scrollingElement.scrollTop, 10);
+    assert.equal(h.timers.size, 0);
+    assert.equal(h.calls.length, 0, 'recovery only uses native controls');
+    if (finish === 'timeout') assert.equal(result.message, 'homeUnavailable');
+    const actions = JSON.parse(h.FeedDiagnostics.report()).events.filter(event => event.event === 'discovery-action');
+    assert.equal(actions.filter(event => event.action === 'switch-away').length, 1);
+  });
+}
+
 test('diagnostics retain schemas but exclude credentials, user values, text and cursor values', () => {
   const h = harness();
   h.HomeFeed.install();
@@ -845,6 +943,61 @@ function resourceTiming(h, entries = []) {
     now: () => 200,
   };
   return entries;
+}
+
+test('late-start Following recovers Relay HomeLatestTimelineQuery and loads its own cards', async () => {
+  const h = harness();
+  // This operation name is used by X's following-preload Relay artifact.
+  const resource = recordedHome('following');
+  resource.name = resource.name.replace('/HomeLatestTimeline?', '/HomeLatestTimelineQuery?');
+  resourceTiming(h, [resource, recordedHome('for-you', { startTime: 150 })]);
+  h.document.readyState = 'complete';
+  h.tabs[1].click();
+  h.g.homeFeed = 'following';
+  h.HomeFeed.install();
+  h.responses.push(new Response(JSON.stringify(page([raw('following-card')], 'following-next'))));
+  const pending = h.g.loadMore();
+  for (let i = 0; i < 41; i++) await h.flush();
+  await pending;
+  assert.equal(h.g.error, undefined, h.g.error?.message);
+  assert.equal(h.g.items[0].tweet.id, 'following-card');
+  const request = new URL(h.calls[0][0]);
+  assert.equal(request.pathname, '/graphql/latest-live/HomeLatestTimelineQuery');
+  const variables = JSON.parse(request.searchParams.get('variables'));
+  assert.equal(variables.enableRanking, false);
+  assert.equal(variables.requestContext, 'launch');
+  assert.equal(variables.cursor, undefined);
+  assert.deepEqual(variables.seenTweetIds, []);
+  assert.equal(h.HomeFeed.templates.has('for-you'), false);
+  assert.equal(h.FeedDiagnostics.events.some(event => event.event === 'discovery-start'), false);
+  h.responses.push(new Response(JSON.stringify(page([raw('next-following-card')], null))));
+  await h.g.loadMore();
+  assert.equal(JSON.parse(new URL(h.calls[1][0]).searchParams.get('variables')).cursor, 'following-next');
+  assert.equal(h.g.items.length, 2);
+  const report = h.FeedDiagnostics.report();
+  assert.match(report, /HomeLatestTimelineQuery/);
+  assert.doesNotMatch(report, /PRIVATE_NATIVE_CURSOR|PRIVATE_SEEN_ID|latest-live|following-card|following-next/);
+});
+
+for (const mounted of [false, true]) {
+  test(`Relay Following requests stay associated with Following when its tab is not selected: mounted=${mounted}`, async () => {
+    const h = harness();
+    if (!mounted) h.document.querySelectorAll = () => [];
+    h.HomeFeed.install();
+    h.responses.push(new Response(JSON.stringify(page())));
+    await h.window.fetch('https://api.x.com/graphql/live/HomeLatestTimelineQuery', {
+      method: 'POST',
+      body: JSON.stringify({ variables: { count: 20, enableRanking: true, requestContext: 'launch' } }),
+    });
+    await tick();
+    await tick();
+    assert.equal(h.HomeFeed.templates.has('following'), true);
+    assert.equal(h.HomeFeed.templates.has('for-you'), false);
+    const report = JSON.parse(h.FeedDiagnostics.report());
+    const request = report.events.find(event => event.event === 'native-request');
+    assert.equal(request.endpoint, 'HomeLatestTimelineQuery');
+    assert.equal(request.feed, 'following');
+  });
 }
 
 test('late-start report regression: recorded HomeTimeline loads cards immediately and paginates with live query options', async () => {
