@@ -19,6 +19,7 @@
 // @grant        GM_addStyle
 // @grant        GM_download
 // @grant        GM_openInTab
+// @grant        unsafeWindow
 // @run-at       document-start
 // @sandbox      raw
 // @inject-into  page
@@ -29,6 +30,8 @@
   Changelog
 
   1.22.1 — 2026-11-28
+    • Capture feed requests from the page window so switching feeds retains native POST parameters.
+    • Pause native X videos while Gallery is open, including autoplay during feed discovery.
     • Recognize Relay's HomeLatestTimelineQuery as Following during capture and late-start recovery.
     • Recover Home feeds when an already-selected native tab does not issue a fresh request.
     • Retry unacknowledged Home tab selections and report bounded native reactivation attempts.
@@ -1287,7 +1290,7 @@
       return JSON.stringify({ format: 'x-gallery-feed-diagnostics-v2', version: typeof VERSION === 'string' ? VERSION : 'test',
         readyState: ['loading', 'interactive', 'complete'].includes(document.readyState) ? document.readyState : 'unknown', route: /^\/home\/?$/.test(location.pathname) ? '/home' : '[outside Home]',
         nativeTabs: Boolean(native), nativeFeed: ['for-you', 'following', 'artist'].includes(native?.feed) ? native.feed : null,
-        fetchHookActive: window.fetch === HomeFeed.fetchWrapper, knownTemplates: [...HomeFeed.templates.keys()].filter(key => ['for-you', 'following', 'artist'].includes(key)),
+        fetchHookActive: Boolean(HomeFeed.fetchWrapper && HomeFeed.pageWindow?.fetch === HomeFeed.fetchWrapper), knownTemplates: [...HomeFeed.templates.keys()].filter(key => ['for-you', 'following', 'artist'].includes(key)),
         recentOperations: [...new Set(resources)], redaction: 'Only allowlisted technical fields and counters; no account identifiers, post content, request URLs, headers, cookies, tokens or cursor values.',
         events: this.sanitize(this.events) }, null, 2);
     },
@@ -1538,8 +1541,15 @@
     install() {
       if (this.nativeFetch) return;
       const owner = this;
-      this.nativeFetch = window.fetch.bind(window);
-      window.XGalleryDiagnostics = Object.freeze({ export: () => FeedDiagnostics.report() });
+      // Userscript managers can proxy window even with raw injection. Hook the page's
+      // actual transport so native POST bodies are captured when switching feeds.
+      const pageWindow = this.pageWindow = typeof unsafeWindow === 'object' && unsafeWindow ? unsafeWindow : window;
+      this.nativeFetch = pageWindow.fetch.bind(pageWindow);
+      // Firefox may fall back to a separate compartment when page injection is blocked.
+      const pageFunction = fn => typeof exportFunction === 'function' ? exportFunction(fn, pageWindow) : fn;
+      const diagnostics = { export: () => FeedDiagnostics.report() };
+      pageWindow.XGalleryDiagnostics = Object.freeze(typeof cloneInto === 'function'
+        ? cloneInto(diagnostics, pageWindow, { cloneFunctions: true }) : diagnostics);
       const context = (value, method, transport) => {
         const url = FeedDiagnostics.apiUrl(value);
         if (!url || (!/^\/home\/?$/.test(location.pathname) && !/\/UserTweets$/i.test(url.pathname))) return null;
@@ -1592,12 +1602,12 @@
           ...(t ? { payload: FeedDiagnostics.shape(t.payload, 4, 130) } : {}) });
         owner.observe(t, info.feed, account, json, info.id);
       };
-      this.fetchWrapper = function(input, init) {
+      this.fetchWrapper = pageFunction(function(input, init) {
         let capture = null, template = Promise.resolve(null);
         // Diagnostics must never change how the page sends its own requests.
         try {
           ViewerSession.current();
-          const value = typeof input === 'string' || input instanceof URL ? String(input) : input?.url;
+          const value = typeof input === 'string' ? input : input?.url || input?.href;
           const method = init?.method || input?.method || 'GET';
           capture = context(value, method, 'fetch');
           if (capture) {
@@ -1609,17 +1619,19 @@
         if (capture) request.then(response => receive(capture, template, response, () => response.clone().json()))
           .catch(error => FeedDiagnostics.record('native-observer-or-network-error', { id: capture.info.id, ...FeedDiagnostics.error(error) }));
         return request;
-      };
-      window.fetch = this.fetchWrapper;
-      if (typeof XMLHttpRequest !== 'undefined') {
-        const open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send;
+      });
+      pageWindow.fetch = this.fetchWrapper;
+      this.fetchWrapper = pageWindow.fetch;
+      const XHR = pageWindow.XMLHttpRequest || (typeof XMLHttpRequest === 'undefined' ? null : XMLHttpRequest);
+      if (XHR) {
+        const open = XHR.prototype.open, send = XHR.prototype.send;
         const requests = new WeakMap();
-        XMLHttpRequest.prototype.open = function(method, url, ...rest) {
+        XHR.prototype.open = pageFunction(function(method, url, ...rest) {
           requests.delete(this);
           if (FeedDiagnostics.apiUrl(url)) requests.set(this, { method, url });
           return open.call(this, method, url, ...rest);
-        };
-        XMLHttpRequest.prototype.send = function(body) {
+        });
+        XHR.prototype.send = pageFunction(function(body) {
           try {
             const request = requests.get(this);
             const capture = request ? context(request.url, request.method, 'xhr') : null;
@@ -1634,7 +1646,7 @@
             }
           } catch { /* Observation cannot block send. */ }
           return send.call(this, body);
-        };
+        });
       }
       FeedDiagnostics.record('observer-installed', { beforeDocumentReady: document.readyState === 'loading' });
     },
@@ -1794,14 +1806,16 @@
         } finally { clearTimeout(timer); }
       }
       checkSession();
-      const response = await this.nativeFetch(request.url, {
+      const options = {
         method: request.method, ...(request.body ? { body: request.body } : {}),
         credentials: 'include', mode: 'cors', signal: AbortSignal.any([signal, AbortSignal.timeout(25_000)]),
         headers: { authorization: `Bearer ${BEARER}`, 'x-csrf-token': csrfToken(),
           'x-twitter-auth-type': 'OAuth2Session', 'x-twitter-active-user': 'yes', 'x-twitter-client-language': LANG,
           ...(request.body ? { 'content-type': 'application/json' } : {}),
           ...(transaction ? { 'x-client-transaction-id': transaction } : {}) },
-      });
+      };
+      const response = await this.nativeFetch(request.url, typeof cloneInto === 'function'
+        ? cloneInto(options, this.pageWindow, { wrapReflectors: true }) : options);
       checkSession();
       FeedDiagnostics.record('gallery-response', { id: requestId, status: response.status });
       const status = ApiStatus.record(feed === 'artist' ? T.artistFeed : `${T.home} · ${feed === 'following' ? T.following : T.forYou}`, response);
@@ -3143,6 +3157,7 @@ html.xg-lock { overflow: hidden !important; }
       this.onViewerInput = (event) => {
         if (this.isOpen && !this.checkViewer()) { event.preventDefault(); event.stopImmediatePropagation(); }
       };
+      this.onNativeVideoPlay = event => this.pauseNativeVideo(event.target);
     }
 
     resetState() {
@@ -3195,6 +3210,11 @@ html.xg-lock { overflow: hidden !important; }
 
     /* ── lifecycle ─────────────────────────────────────────────────────── */
 
+    pauseNativeVideo(video) {
+      if (this.isOpen && video?.tagName === 'VIDEO' && !video.paused
+          && !this.root?.contains(video) && !this.lb?.contains(video)) video.pause();
+    }
+
     checkViewer() {
       if (this.viewerSession === ViewerSession.current()) return true;
       if (this.isOpen) {
@@ -3218,6 +3238,8 @@ html.xg-lock { overflow: hidden !important; }
 
       this.palette = detectPalette();
       this.buildDom();
+      document.addEventListener('play', this.onNativeVideoPlay, true);
+      for (const video of document.querySelectorAll('video')) this.pauseNativeVideo(video);
       document.documentElement.classList.add('xg-lock');
       document.addEventListener('keydown', this.onKeyDown, true);
       window.addEventListener('resize', this.onResize);
@@ -3275,6 +3297,7 @@ html.xg-lock { overflow: hidden !important; }
       window.removeEventListener('focus', this.onViewerFocus);
       document.removeEventListener('click', this.onViewerInput, true);
       document.removeEventListener('pointerdown', this.onViewerInput, true);
+      document.removeEventListener('play', this.onNativeVideoPlay, true);
       clearInterval(this.viewerTimer);
       this.viewerTimer = null;
       this.resetState();
