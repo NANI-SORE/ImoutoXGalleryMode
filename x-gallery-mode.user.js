@@ -2,7 +2,7 @@
 // @name         X Gallery Mode
 // @name:ru      X Галерея
 // @namespace    imouto.x-gallery-mode
-// @version      1.25.0
+// @version      1.25.1
 // @description  Fullscreen X/Twitter gallery for profiles and For you / Following feeds: photos, videos, text and quotes, likes, zoom/pan, keyboard controls, original downloads, clipboard copying and saved artist progress.
 // @description:ru  Полноэкранная галерея профилей и лент X/Twitter: фото, видео, текст и цитаты, лайки, масштабирование, горячие клавиши, скачивание оригиналов, копирование изображений и ссылок, сохранение позиции у авторов.
 // @author       ImoutoChan, NaniDeagle
@@ -28,6 +28,10 @@
 
 /*
   Changelog
+
+  1.25.1 — 2026-12-01
+    • Keep comment query flags separate from post-reading flags to prevent first-open HTTP 422 errors.
+    • Include redacted comment request, pagination and failure events in Help diagnostics.
 
   1.25.0 — 2026-11-28
     • Browse comments inside Gallery with a pinned original post, reply navigation, sorting and pagination.
@@ -435,8 +439,8 @@
 
   // Shown in the About dialog. VERSION and UPDATED must match @version and the newest changelog entry;
   // tests/gallery.test.js fails when they drift apart.
-  const VERSION = '1.25.0';
-  const UPDATED = '2026-11-28';
+  const VERSION = '1.25.1';
+  const UPDATED = '2026-12-01';
   const REPO_URL = 'https://github.com/ImoutoChan/ImoutoXGalleryMode';
   const LOGO = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz48c3ZnIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDMxLjM0IDI3LjI3Ij48ZGVmcz48c3R5bGU+LmR7ZmlsbDojZmZmO30uZXtmaWxsOiMyMzFmMjA7fTwvc3R5bGU+PC9kZWZzPjxnIGlkPSJhIi8+PGcgaWQ9ImIiPjxnIGlkPSJjIj48Zz48cGF0aCBjbGFzcz0iZSIgZD0iTTE5Ljk2LC44MmgwYy0xLjY2LC42LTMuMjMsMS42LTQuNDQsMi44NmgwYy0uOTYtMS4yMy0yLjQyLTIuMi00LjA0LTIuODRoMEM2LjA2LTEuNjYtMS43NywxLjU4LC4zNiw5LjR2LjAzYy41NiwxLjc4LDEuODQsNC4yOCw0LjE3LDZ2MGgwYzMuMTksMi4zMywxMC4zMiw4LjksMTEuMDgsMTEuODNoMGMuODEtMy4yNyw2LjcyLTcuMjgsMTEuMDctMTEuNTZoMGMyLjA0LTIsMy43My00LjA4LDQuMzYtNi4yMUMzMi44MSwyLjQ3LDI2LjAzLTEuOTEsMTkuOTYsLjgyWiIvPjxwYXRoIGNsYXNzPSJkIiBkPSJNMTkuOTcsLjgyYy0xLjY3LC42LTMuMjMsMS42LTQuNDUsMi44Ni0uOTYtMS4yMi0yLjQxLTIuMi00LjA0LTIuODNDNi4wNS0xLjY3LTEuNzcsMS41OCwuMzYsOS40YzAsLjAxLDAsLjAyLDAsLjAyLC41NywxLjc4LDEuODUsNC4yOCw0LjE4LDYuMDEsMS41OSwxLjE3LDQuMTgsMy4zOSw2LjQ2LDUuNjksMi4yNywyLjMsNC4yNSw0LjY4LDQuNjMsNi4xNCwuNC0xLjY0LDIuMDgtMy40Niw0LjItNS40LDIuMTMtMS45NSw0LjctNC4wMiw2Ljg3LTYuMTYsMi4wNi0yLjAxLDMuNzMtNC4wOCw0LjM3LTYuMkMzMi44MSwyLjQ3LDI2LjA0LTEuOTEsMTkuOTcsLjgyWm0tLjMsMS41MmMuMTMsLjEsMS45NCwxLjg3LDMuMjIsNi44NS0uNjgsMS4wOC0yLjA2LDMuMTItMi43Niw0LjE1LDEuMzUtMi40Mi0zLjktOC42Ni0zLjktOC42NiwxLTEuMDUsMi4wNy0xLjgzLDMuNDQtMi4zM1ptLTcuNzcsLjA3YzEuMjksLjUyLDIuMTgsMS4xOSwyLjk0LDIuMTgsMCwwLTQuODQsNS4xNS00Ljg5LDcuNDItLjY3LTEuMDctMS4wOS0xLjUyLTEuNzEtMi43NiwuNTEtMS43NCwxLjk3LTUuNTUsMy42Ny02Ljg0Wm0tMS45Ni0uOTJjLS4zLC4xMi0yLjMsMS4wMS01LjQsMy4zNkMxLjc0LDYuOTksMS4zMiw3LjUsMS4yNCw3Ljc5LC40MiwyLjI3LDYuMjcsMCw5Ljk0LDEuNVpNMS44NCw5LjY5Yy4wOS0uMywuNTctMS44NCwzLjQzLTQsMy4yNy0yLjUsNS41MS0zLjU3LDUuNTktMy42LTEuODEsMS4zNy0zLjAzLDQuOTMtMy41OCw2Ljc5LS40MSwxLjA1LTEuNTgsMi43Mi0yLjE0LDUuMzYtMS45My0xLjQ0LTIuODItMy4wNi0zLjMtNC41NFptMTMuMTEsMTQuOTFjLS42MS0yLjQzLTguOTUtOS41MS04Ljk1LTkuNTEsLjU4LTIuNzIsMS4zLTMuMTQsMS43MS00LjM0LDIuNjEsNC43Nyw3LjEyLDkuNjgsNy4yNCwxMy44NFptLTQuMzQtMTEuMzVjLjA1LTIuMzYsNC45Mi03Ljg0LDQuOTItNy44NCwxLjc0LDIuNzUsMi42OSw0LjAyLDMuMyw1LjI5LDIuMjcsNC43OC0xLjYyLDQuMzctMi45NywxMi43LTEuMDItMy41Ny0zLjEyLTYuMTgtNS4yNC0xMC4xNVptNS45OCwxMS4xMWMxLjUyLTcuNTcsNC4yNy05Ljk3LDYuODItMTQuMjcsMS4wMywxLjcyLDEuNCwyLjk5LDEuODgsNS4zLTMuNTcsMy41NS04LjA1LDYuMjYtOC43LDguOTdabTkuNTctOS43N2MtLjQ3LTIuMzEtMS4wOC0zLjkxLTIuMTEtNS42NC0xLjItNC42NS0zLjA0LTYuNC0zLjM3LTYuNjgsMy4zNywxLjk1LDcuNzksNC4xMyw5LjA3LDcuMTctLjUyLDEuNzYtMS45MSwzLjQ5LTMuNTksNS4xNVptMy45Ni02LjQyYy0xLjI2LTIuOTktNS40OS00LjcxLTguODItNi42NCw0LjYyLTEuOTgsOS41NCwyLjA3LDguODIsNi42NFoiLz48cGF0aCBjbGFzcz0iZCIgZD0iTTE1LjMyLDYuMjRjMCwxLjM3LS44NywyLjY1LTEuMDYsMy4wMS0zLjIyLDQuNDgtLjYsNy4xMiwxLjA1LDExLjE5LDUuMDctOC44MSwyLjMxLTYuNTQsMC0xNC4yWm0uMDgsNy40OWMtLjQ4LC45Mi0uNjksMi4xNi0uNjYsMy4zNy0uOTMtMS45My0xLjczLTMuNTEtLjA1LTUuODgsLjEzLS4yNCwuNjktMS4wNywuNjktMS45NiwxLjM5LDQuNjEsMi45OCwzLjc3LC41OCw4LjE3LC4xMS0xLjM1LS4wOC0yLjc2LS41Ni0zLjdaIi8+PC9nPjwvZz48L2c+PC9zdmc+';
 
@@ -896,6 +900,14 @@
     'xclientsfeaturestweetcomponentsgrokanalyzepostrelayprovider', 'xclientsfeaturestranslationnoteautotranslationenabledrelayprovider',
     'liveeventpostcontextenabledrelayprovider', 'xclientsfeaturestweetsportspostcontextenabledrelayprovider',
   ];
+  // Paired with the fallback TweetDetail artifact above. Its provider names may differ from
+  // TweetResultByRestId even within one frontend deployment (verified again on 2026-12-01).
+  const XWEB_COMMENT_PROVIDERS = Object.fromEntries([
+    'xclientsfeaturesappviewerisloggedinrelayprovider', 'replydownvoteenabledrelayprovider',
+    'xclientsfeaturestranslationgroktranslatedpostenabledrelayprovider', 'postctafetchenabledrelayprovider',
+    'xclientsfeaturestweetcomponentsgrokanalyzepostrelayprovider', 'xclientsfeaturestranslationnoteautotranslationenabledrelayprovider',
+    'liveeventpostcontextenabledrelayprovider', 'xclientsfeaturestweetsportspostcontextenabledrelayprovider',
+    'timelineuserbioautotranslationrelayprovider'].map(name => [`__relay_internal__pv__${name}`, /loggedin/.test(name)]));
 
   function xwebAssetUrl(value, base = location.href) {
     try {
@@ -905,15 +917,16 @@
   }
 
   function inspectXWebBundle(text, url) {
-    const ids = {}, providers = {}, dependencies = [];
+    const ids = {}, providers = {}, commentProviders = {}, dependencies = [];
     // Relay artifacts use backticks and params.id/name, rather than queryId/operationName.
     const requests = /params\s*:\s*\{\s*id\s*:\s*["'`]([\w-]+)["'`]\s*,\s*metadata\s*:\s*\{[^}]*\}\s*,\s*name\s*:\s*["'`](\w+)["'`]/g;
     for (const match of text.matchAll(requests)) {
       if (!(match[2] in XWEB_QUERY_IDS)) continue;
       ids[match[2]] = match[1];
-      if (match[2] === 'TweetResultByRestId') {
+      if (['TweetResultByRestId', 'TweetDetail'].includes(match[2])) {
         const fields = text.slice(match.index, match.index + 3500).match(/providedVariables\s*:\s*\{([^}]+)\}/)?.[1] || '';
-        for (const key of fields.match(/__relay_internal__pv__\w+(?=\s*:)/g) || []) providers[key] = /loggedin/.test(key);
+        const target = match[2] === 'TweetDetail' ? commentProviders : providers;
+        for (const key of fields.match(/__relay_internal__pv__\w+(?=\s*:)/g) || []) target[key] = /loggedin/.test(key);
       }
     }
     for (const match of text.matchAll(/\bfrom\s*["'`]([^"'`]+\.js)["'`]/g)) {
@@ -941,7 +954,7 @@
         const child = xwebAssetUrl(match[1], url); if (child) dependencies.push(child);
       }
     }
-    return { ids, providers, transaction, dependencies };
+    return { ids, providers, commentProviders, transaction, dependencies };
   }
 
   const XWebApi = {
@@ -959,7 +972,7 @@
     invalidate() { this.promise = null; this.transactionPromise = null; },
     async resolve() {
       const result = { ids: { ...XWEB_QUERY_IDS }, providers: Object.fromEntries(XWEB_READ_PROVIDERS.map((name) =>
-        [`__relay_internal__pv__${name}`, /loggedin/.test(name)])), transaction: null };
+        [`__relay_internal__pv__${name}`, /loggedin/.test(name)])), commentProviders: { ...XWEB_COMMENT_PROVIDERS }, transaction: null };
       const queue = this.assetUrls();
       const seen = new Set();
       let readVerified = false;
@@ -983,6 +996,7 @@
             readVerified = true;
             if (Object.keys(parsed.providers).length) result.providers = parsed.providers;
           }
+          if (parsed.ids.TweetDetail) result.commentProviders = parsed.commentProviders;
           if (parsed.transaction) result.transaction = parsed.transaction;
           // Prefer direct imports over unrelated resources already in the browser's performance log.
           queue.unshift(...parsed.dependencies.filter((url) => !seen.has(url)));
@@ -1032,8 +1046,8 @@
   async function gql(operation, variables, features, fieldToggles, { retried = false, method = 'GET', strict = false, timeoutMs = 0, signal, xweb = false, viewerSession = ViewerSession.current() } = {}) {
     const modern = xweb ? await XWebApi.get() : null;
     const ids = modern ? modern.ids : await QueryIds.get();
-    if (modern && ['TweetResultByRestId', 'TweetDetail'].includes(operation)) variables = { ...variables, ...modern.providers,
-      ...(operation === 'TweetDetail' ? { __relay_internal__pv__timelineuserbioautotranslationrelayprovider: false } : {}) };
+    if (modern && operation === 'TweetResultByRestId') variables = { ...variables, ...modern.providers };
+    if (modern && operation === 'TweetDetail') variables = { ...variables, ...(modern.commentProviders || XWEB_COMMENT_PROVIDERS) };
     if (!ids[operation]) throw new ApiError(T.likeApiMissing);
     const params = new URLSearchParams({ variables: JSON.stringify(variables) });
     if (!modern || features) params.set('features', JSON.stringify(features || {}));
@@ -1206,7 +1220,7 @@
     },
     // Only fixed, public operation names are useful here. URLs can contain arbitrary identifiers.
     operations: new Set(['HomeTimeline', 'HomeLatestTimeline', 'HomeLatestTimelineQuery', 'UserTweets', 'UserMedia', 'UserPhotoTimeline',
-      'UserOriginalsTimeline', 'UserByScreenName', 'TweetResultByRestId']),
+      'UserOriginalsTimeline', 'UserByScreenName', 'TweetResultByRestId', 'TweetDetail']),
     schemaKeys: new Set(`data home home_timeline_urt home_timeline timeline timeline_response user result results
       instructions entries entry content item itemContent item_type itemType entryType entryId entry_id items
       type __typename tweet tweet_results tweet_result quoted_tweet_results quoted_status_result retweeted_status_result
@@ -1270,9 +1284,9 @@
       beforeDocumentReady attempt seenTweetIdsCount filters replies videos duplicates columns loadedItems
       receivedPosts repeatedPosts newPosts addedItems visibleAdded totalItems visibleItems hasNextCursor cursorChanged
       repeatedCursor emptyPages recentVisibleAdded paused ended pages tweetResults normalized missingLegacy unresolvedReposts
-      promoted unsupportedItems control selected expanded menuFound menuItemFound activationAttempts action
+      promoted unsupportedItems control selected expanded menuFound menuItemFound activationAttempts action rankingMode continuations unavailable
       <redacted> <field> <id>`.split(/\s+/)),
-    safeWords: new Set(`for-you following artist profile media originals recent popular all threads none GET POST fetch xhr xmlhttprequest resource-timing
+    safeWords: new Set(`for-you following artist profile media originals recent popular all threads none Relevance Recency Likes GET POST fetch xhr xmlhttprequest resource-timing
       http-error missing-parameters invalid-parameters other-profile unreadable-request unsupported-response cursor sparse
       Error ApiError TypeError ReferenceError SyntaxError AbortError TimeoutError NetworkError
       resource-rate-limit resource-home-request template-recovered template-rejected template-accepted native-request
@@ -1281,7 +1295,7 @@
       observer-installed template-cache-hit discovery-start discovery-controls discovery-action discovery-scroll discovery-timeout gallery-request
       menu tab select-tab open-menu select-all switch-away return-tab
       gallery-response page-parse-failed unresolved-repost-schema page-parsed gallery-error gallery-load-start grid-added
-      profile-request profile-page profile-request-error profile-grid-added pagination-paused null [redacted] [budget] [number] [boolean] [undefined] [object] <redacted> <field> <id>`
+      profile-request profile-page profile-request-error profile-grid-added pagination-paused comments-request comments-page comments-request-error null [redacted] [budget] [number] [boolean] [undefined] [object] <redacted> <field> <id>`
       .split(/\s+/).concat(['[other API read]', '[not a feed read]', '[no numeric code]'])),
     shape(value, maxDepth = 5, limit = 180) {
       let remaining = limit;
@@ -1975,9 +1989,19 @@
   }
 
   async function fetchConversationPage(postId, cursor = null, rankingMode = 'Relevance', { signal, viewerSession = ViewerSession.current() } = {}) {
-    const json = await gql('TweetDetail', { focalTweetId: postId, cursor, rankingMode, referrer: 'tweet', withFocalTweet: !cursor },
-      null, null, { xweb: true, strict: true, timeoutMs: 20_000, signal, viewerSession });
-    return parseConversation(json, postId);
+    const id = ++FeedDiagnostics.sequence;
+    FeedDiagnostics.record('comments-request', { id, endpoint: 'TweetDetail', rankingMode, hasCursor: Boolean(cursor) });
+    try {
+      const json = await gql('TweetDetail', { focalTweetId: postId, cursor, rankingMode, referrer: 'tweet', withFocalTweet: !cursor },
+        null, null, { xweb: true, strict: true, timeoutMs: 20_000, signal, viewerSession });
+      const page = parseConversation(json, postId);
+      FeedDiagnostics.record('comments-page', { id, posts: page.tweets.length, hasNextCursor: Boolean(page.cursor),
+        continuations: page.continuations.length, unavailable: page.unavailable });
+      return page;
+    } catch (error) {
+      FeedDiagnostics.record('comments-request-error', { id, ...FeedDiagnostics.error(error) });
+      throw error;
+    }
   }
 
   // Splits a pbs.twimg.com URL (photo or video poster) into base + extension so size variants can be requested.

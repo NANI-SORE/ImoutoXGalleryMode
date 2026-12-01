@@ -99,7 +99,7 @@ The optional [local-check companion](x-gallery-local-check.user.js) checks origi
 | Videos | `video_info.variants`; the highest-bitrate MP4 is used for playback and download, with grid playback position carried into the viewer and playback events driving its progress bar |
 | Query identifiers and request signing | X's frontend bundles and native transaction middleware; discovery refreshes when cached query IDs become stale |
 | Liked-state lookup | Loaded post data, then `TweetResultByRestId` when needed |
-| Comment conversations | Relay `TweetDetail` with the focal post, selected ranking and separate timeline/thread continuation cursors; viewer history and replies stay in memory |
+| Comment conversations | Relay `TweetDetail` with its own query flags, the focal post, selected ranking and separate timeline/thread continuation cursors; viewer history and replies stay in memory |
 | Like and unlike | `FavoriteTweet` and `likeButtonControlUnfavoriteMutation`, with legacy support |
 | Text, quotes, counts and avatars | Data already present in timeline responses; quoted media dimensions and MP4 variants also drive sizing and playback |
 | Images | `pbs.twimg.com/media/<id>?format=<ext>&name=<small\|medium\|large\|orig>`; grid sizes follow card width and screen density |
@@ -110,6 +110,8 @@ Feed request templates stay in memory and are discarded when the account changes
 The API panel in the bottom-right corner shows the last gallery request. Its header displays the remaining request quota when X supplies it. Expand it for the operation, HTTP status, response time, quota, reset time and server retry delay. A rate-limited request shows a countdown using available reset/retry information, with a fallback delay. Like writes are never automatically retried, and no fixed number of likes per second is guaranteed.
 
 Open **? → Copy diagnostics** to copy a technical report for troubleshooting. It includes allowlisted operation names, response structure, counts, relative timings, status codes and source line/column locations, with at most 100 events. It excludes account identifiers, post content, URLs, credentials, cursor values and arbitrary dictionary keys. If clipboard access fails, it downloads a JSON file. Reports are not automatically uploaded. Locally saved reading checkpoints are separate and do contain the current page's post metadata.
+
+Comment diagnostics identify the selected sort, first-page or continuation requests, reply counts and request failures, including HTTP 422. Copy the report immediately after a failure so these events remain in its recent history.
 
 ## Development
 
