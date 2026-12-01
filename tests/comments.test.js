@@ -13,6 +13,8 @@ function harness() {
   const calls = [], session = {};
   const ctx = vm.createContext({
     URL, AbortController, setTimeout, clearTimeout,
+    console: { info() {} }, location: { href: 'https://x.com/home', pathname: '/home' }, document: { readyState: 'complete' },
+    nativeHomeTabs: () => null, nativeArtistTabs: () => null, HomeFeed: { templates: new Map() },
     clamp: (n, min, max) => Math.max(min, Math.min(max, n)),
     T: new Proxy({}, { get: (_, key) => key }),
     decodeEntities: text => text,
@@ -20,9 +22,10 @@ function harness() {
     gql: async (...args) => { calls.push(args); return ctx.response; },
   });
   vm.runInContext(section('  class ApiError', '  const ApiStatus') +
+    section('  const FeedDiagnostics =', '  function feedDiagnosticButton(') +
     section('  function parseMediaUrl(', '  // These render only data') +
     section('  function parseConversation(', '  // Splits a pbs.twimg.com URL') +
-    '\nglobalThis.api = {parseConversation, fetchConversationPage, ApiError};', ctx);
+    '\nglobalThis.api = {parseConversation, fetchConversationPage, ApiError, FeedDiagnostics};', ctx);
   return { ctx, calls, session, ...ctx.api };
 }
 
@@ -145,6 +148,20 @@ test('conversation requests use verified Relay variables and keep thread and sor
   assert.equal(h.calls[1][4].viewerSession, h.session);
   assert.equal(h.calls[1][4].xweb, true);
   assert.equal(h.calls[1][4].strict, true);
+});
+
+test('comment diagnostics identify first-page failures and pagination without exporting private values', async () => {
+  const h = harness();
+  h.ctx.gql = async () => { throw new h.ApiError('PRIVATE_ERROR PRIVATE_POST PRIVATE_URL', { status: 422 }); };
+  await assert.rejects(h.fetchConversationPage('PRIVATE_POST'), error => error.status === 422);
+  h.ctx.gql = async () => response([item(raw('PRIVATE_REPLY', 'PRIVATE_POST')), cursor('Bottom', 'PRIVATE_NEXT')]);
+  await h.fetchConversationPage('PRIVATE_POST', 'PRIVATE_CURSOR', 'Recency');
+  const report = h.FeedDiagnostics.report(), events = JSON.parse(report).events;
+  assert.ok(events.some(e => e.event === 'comments-request' && e.endpoint === 'TweetDetail' && e.rankingMode === 'Relevance' && !e.hasCursor));
+  assert.ok(events.some(e => e.event === 'comments-request-error' && e.status === 422));
+  assert.ok(events.some(e => e.event === 'comments-request' && e.rankingMode === 'Recency' && e.hasCursor));
+  assert.ok(events.some(e => e.event === 'comments-page' && e.posts === 1 && e.hasNextCursor));
+  assert.doesNotMatch(report, /PRIVATE_|fixture|author|https:/);
 });
 
 test('comments pagination deduplicates overlapping pages and stops a repeated cursor', async () => {
@@ -276,7 +293,8 @@ test('conversation transport merges Relay providers and aborts an in-flight fetc
   const h = harness(), calls = [], controller = new AbortController();
   Object.assign(h.ctx, {
     URLSearchParams, AbortSignal, BEARER: 'fixture', LANG: 'en', csrfToken: () => 'fixture',
-    XWebApi: { get: async () => ({ ids: { TweetDetail: 'verified-id' }, providers: { fixtureProvider: false } }), transaction: async () => null },
+    XWebApi: { get: async () => ({ ids: { TweetDetail: 'verified-id' }, providers: { unrelatedReadProvider: true },
+      commentProviders: { fixtureProvider: false, __relay_internal__pv__timelineuserbioautotranslationrelayprovider: false } }), transaction: async () => null },
     fetch: (url, options) => {
       calls.push({ url, options });
       return new Promise((_resolve, reject) => options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true }));
@@ -289,6 +307,7 @@ test('conversation transport merges Relay providers and aborts an in-flight fetc
   assert.equal(calls.length, 1);
   const variables = JSON.parse(new URL(calls[0].url).searchParams.get('variables'));
   assert.equal(variables.fixtureProvider, false);
+  assert.equal(variables.unrelatedReadProvider, undefined);
   assert.equal(variables.__relay_internal__pv__timelineuserbioautotranslationrelayprovider, false);
   controller.abort();
   await assert.rejects(pending, { name: 'AbortError' });

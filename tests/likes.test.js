@@ -636,6 +636,37 @@ test('Relay query discovery reads IDs and provided variables from synthetic sour
   assert.equal(r.providers.__relay_internal__pv__optional, false);
 });
 
+test('comments retain their required providers when X renames a provider in the post-reading query', async () => {
+  const h = apiHarness([]), requests = [];
+  h.XWebApi.promise = Promise.resolve({ ids: { TweetDetail: 'existing-comment-query' }, transaction: null,
+    providers: { __relay_internal__pv__xclientsfeaturesappviewerisloggedinrelayprovider: true,
+      __relay_internal__pv__xclientsfeaturestweetcomponentspostctapostctafetchenabledrelayprovider: false } });
+  h.ctx.fetch = async (url, init) => {
+    requests.push({ url, init });
+    const vars = JSON.parse(new URL(url).searchParams.get('variables'));
+    // The verified TweetDetail artifact still requires this name; the current post reader does not.
+    return typeof vars.__relay_internal__pv__postctafetchenabledrelayprovider === 'boolean'
+      ? http(200, { data: { threaded_conversation_with_injections_v2: { instructions: [] } } })
+      : http(422, { errors: [{ message: 'A required provider variable is missing' }] });
+  };
+  const data = await h.gql('TweetDetail', { focalTweetId: '123', withFocalTweet: true }, null, null, { xweb: true });
+  assert.ok(data.data.threaded_conversation_with_injections_v2);
+  assert.equal(requests.length, 1);
+  const vars = JSON.parse(new URL(requests[0].url).searchParams.get('variables'));
+  assert.equal(vars.__relay_internal__pv__postctafetchenabledrelayprovider, false);
+  assert.equal(vars.__relay_internal__pv__timelineuserbioautotranslationrelayprovider, false);
+  assert.equal(vars.__relay_internal__pv__xclientsfeaturestweetcomponentspostctapostctafetchenabledrelayprovider, undefined);
+});
+
+test('Relay discovery pairs each comment query ID with its own provider list', () => {
+  const h = apiHarness([]);
+  const parsed = h.inspectXWebBundle(queryBundle + ';params:{id:`new-comments`,metadata:{},name:`TweetDetail`,operationKind:`query`,providedVariables:{__relay_internal__pv__commentflag:a}}',
+    'https://abs.twimg.com/x-web/x-web/assets/synthetic-query.js');
+  assert.equal(parsed.ids.TweetDetail, 'new-comments');
+  assert.equal(parsed.commentProviders.__relay_internal__pv__commentflag, false);
+  assert.equal(parsed.providers.__relay_internal__pv__commentflag, undefined);
+});
+
 test('transaction discovery finds exported middleware without executing synthetic source', () => {
   const h = apiHarness([]);
   const r = h.inspectXWebBundle(transactionBundle, transactionUrl);

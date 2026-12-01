@@ -4,6 +4,10 @@ The scripts remain the authoritative release history.
 
 ## Main script
 
+### 1.25.1 — 2026-12-01
+- Keep comment query flags separate from post-reading flags to prevent first-open HTTP 422 errors.
+- Include redacted comment request, pagination and failure events in Help diagnostics.
+
 ### 1.25.0 — 2026-11-28
 - Browse comments inside Gallery with a pinned original post, reply navigation, sorting and pagination.
 - View comment media, zoom photos, play videos, like replies, copy links and download attachments.
