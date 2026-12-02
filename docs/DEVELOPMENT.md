@@ -10,6 +10,8 @@ Run `node scripts/check.cjs` with Node 22 or later. It first checks the syntax o
 | --- | --- |
 | gallery | Pagination, loading errors, layout, media lifecycle, keyboard behavior and viewport synchronization |
 | likes | Viewer isolation, pending requests, state sharing, hover caching, rollback, rate limits, synthetic middleware and success toasts |
+| translation | Fragmented UTF-8/NDJSON, malformed and bounded responses, cancellation, request contract, cached toggles, retry, viewer isolation and shortcut targeting |
+| comments | Conversation parsing, pagination, thread continuations, diagnostics, breadcrumb history and selection preservation during loading |
 | home-feed | Request discovery/recovery, account changes, legacy/Relay parsing, reposts, sparse/repeated pages and diagnostic privacy |
 | zoom | Wheel/pinch geometry, pointer capture, pan coalescing, video controls and reset behavior |
 | post-cards | Text, notes, quotes, collapse thresholds, authors and attachment grouping |
@@ -19,6 +21,7 @@ Run `node scripts/check.cjs` with Node 22 or later. It first checks the syntax o
 | local-check | MD5 hashing, local API validation, cancellation and companion behaviour |
 | localization | EN/RU key coverage, locale selection, errors, counters, dates and metadata |
 | post-links | Domain validation, canonical copied URLs and clipboard completion/failure |
+| ui-controls | Shared menus, modal focus, media progress, wheel navigation, player volume and post-link activation |
 
 These tests execute slices of the real userscripts in Node VM contexts with small DOM/network stubs. They are unit and regression tests, not a complete browser or live-X compatibility test. There is no account login, network capture or live mutation in the test runner.
 

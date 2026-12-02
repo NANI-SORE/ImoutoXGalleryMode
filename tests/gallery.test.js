@@ -128,6 +128,7 @@ function harness(pages = [], sort = 'popular', sourceChoice = 'auto') {
       section('  function parseTimeline(', '  // Splits a pbs.twimg.com URL') +
       section('  async function photoPng(', '  /* ═') +
       section('  function postOutlineContours(', '  const gallery = new Gallery();') +
+      section('  function positionCount(', '  class CommentsViewer {') +
       '\nglobalThis.Gallery = Gallery; globalThis.ApiStatus = ApiStatus;',
     context,
   );

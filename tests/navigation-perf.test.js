@@ -9,6 +9,7 @@ function harness(count = 2000) {
   const work = { hiddenReads: 0, scrolls: 0, variants: 0, outlines: 0 };
   const settings = { columns: 4, multiMedia: 'all', layout: 'masonry' };
   const ctx = vm.createContext({
+    T: { items: 'items', photos: 'media', posts: 'posts', selectedPosition: 'Selected / loaded' },
     ViewerSession: { current: () => 'test-viewer' },
     settings,
     clearInterval,
@@ -23,7 +24,7 @@ function harness(count = 2000) {
     getComputedStyle: () => ({ scrollPaddingBottom: '92px' }),
   });
   vm.runInContext(
-    source.slice(
+    source.slice(source.indexOf('  function positionCount('), source.indexOf('  class CommentsViewer {')) + source.slice(
       source.indexOf('  function postOutlineContours('),
       source.indexOf('  const gallery = new Gallery();'),
     ) + '\nglobalThis.Gallery = Gallery;',
@@ -110,6 +111,26 @@ test('100 moves through 2,000 cards use cached indexes without scanning unrelate
   assert.equal(work.outlines, 0);
   assert.equal(work.variants, 0);
   assert.ok(work.scrolls > 0);
+});
+
+test('selection counters use visible media and distinct post positions, update month counts and clear hidden selection', () => {
+  const { g } = harness(4);
+  g.items[1].tweet = g.items[0].tweet;
+  g.selectionCount = {};
+  const month = { counterNode: {}, counterPositions: new Map([[g.items[0], 0], [g.items[1], 1]]) };
+  g.groupHeaders = new Map([['month', month]]);
+  g.selectGridItem(g.items[1]);
+  assert.equal(g.selectionCount.textContent, '2 / 4 media · 1 / 3 posts');
+  assert.equal(month.counterNode.textContent, '2 / 2 media');
+  g.selectGridItem(g.items[3]);
+  assert.equal(g.selectionCount.textContent, '4 / 4 media · 3 / 3 posts');
+  assert.equal(month.counterNode.textContent, '— / 2 media');
+  g.items[3].el.hidden = true;
+  g.renderSelectionCounts();
+  assert.equal(g.selectionCount.textContent, '— / 4 media · — / 3 posts');
+  g.ordered = g.items.slice(0, 3);
+  g.renderSelectionCounts();
+  assert.equal(g.selectionCount.textContent, '— / 3 media · — / 2 posts');
 });
 
 test('cached scrolling preserves bottom clearance, handles tall cards, and updates after toolbar resize', () => {

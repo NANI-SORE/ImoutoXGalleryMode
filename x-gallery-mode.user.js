@@ -2,7 +2,7 @@
 // @name         X Gallery Mode
 // @name:ru      X Галерея
 // @namespace    imouto.x-gallery-mode
-// @version      1.25.1
+// @version      1.26.0
 // @description  Fullscreen X/Twitter gallery for profiles and For you / Following feeds: photos, videos, text and quotes, likes, zoom/pan, keyboard controls, original downloads, clipboard copying and saved artist progress.
 // @description:ru  Полноэкранная галерея профилей и лент X/Twitter: фото, видео, текст и цитаты, лайки, масштабирование, горячие клавиши, скачивание оригиналов, копирование изображений и ссылок, сохранение позиции у авторов.
 // @author       ImoutoChan, NaniDeagle
@@ -28,6 +28,17 @@
 
 /*
   Changelog
+
+  1.26.0 — 2026-12-03
+    • Translate captions, posts, quotes and comments through X; use Shift+T on the selected post.
+    • Show nested reply breadcrumbs and pin the current thread's post, with selection and scroll restored on Back.
+    • Show selected positions in browsing counters and label the first visible post of each loaded page.
+    • Keep group indicators in their usual position and place page labels below them when both are present.
+    • Unify profile, feed and comment menus with keyboard navigation and consistent focus handling.
+    • Keep dropdowns open during pointer focus changes so option clicks apply reliably.
+    • Share media viewer controls; fix comment media sizing and add wheel zoom, navigation and playback progress.
+    • Synchronize comment player sound, restore attachment focus and clarify inactive feed controls.
+    • Use consistent post links: click for a background tab, Ctrl/Cmd-click or middle-click to switch to it.
 
   1.25.1 — 2026-12-01
     • Keep comment query flags separate from post-reading flags to prevent first-open HTTP 422 errors.
@@ -439,8 +450,8 @@
 
   // Shown in the About dialog. VERSION and UPDATED must match @version and the newest changelog entry;
   // tests/gallery.test.js fails when they drift apart.
-  const VERSION = '1.25.1';
-  const UPDATED = '2026-12-01';
+  const VERSION = '1.26.0';
+  const UPDATED = '2026-12-03';
   const REPO_URL = 'https://github.com/ImoutoChan/ImoutoXGalleryMode';
   const LOGO = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz48c3ZnIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDMxLjM0IDI3LjI3Ij48ZGVmcz48c3R5bGU+LmR7ZmlsbDojZmZmO30uZXtmaWxsOiMyMzFmMjA7fTwvc3R5bGU+PC9kZWZzPjxnIGlkPSJhIi8+PGcgaWQ9ImIiPjxnIGlkPSJjIj48Zz48cGF0aCBjbGFzcz0iZSIgZD0iTTE5Ljk2LC44MmgwYy0xLjY2LC42LTMuMjMsMS42LTQuNDQsMi44NmgwYy0uOTYtMS4yMy0yLjQyLTIuMi00LjA0LTIuODRoMEM2LjA2LTEuNjYtMS43NywxLjU4LC4zNiw5LjR2LjAzYy41NiwxLjc4LDEuODQsNC4yOCw0LjE3LDZ2MGgwYzMuMTksMi4zMywxMC4zMiw4LjksMTEuMDgsMTEuODNoMGMuODEtMy4yNyw2LjcyLTcuMjgsMTEuMDctMTEuNTZoMGMyLjA0LTIsMy43My00LjA4LDQuMzYtNi4yMUMzMi44MSwyLjQ3LDI2LjAzLTEuOTEsMTkuOTYsLjgyWiIvPjxwYXRoIGNsYXNzPSJkIiBkPSJNMTkuOTcsLjgyYy0xLjY3LC42LTMuMjMsMS42LTQuNDUsMi44Ni0uOTYtMS4yMi0yLjQxLTIuMi00LjA0LTIuODNDNi4wNS0xLjY3LTEuNzcsMS41OCwuMzYsOS40YzAsLjAxLDAsLjAyLDAsLjAyLC41NywxLjc4LDEuODUsNC4yOCw0LjE4LDYuMDEsMS41OSwxLjE3LDQuMTgsMy4zOSw2LjQ2LDUuNjksMi4yNywyLjMsNC4yNSw0LjY4LDQuNjMsNi4xNCwuNC0xLjY0LDIuMDgtMy40Niw0LjItNS40LDIuMTMtMS45NSw0LjctNC4wMiw2Ljg3LTYuMTYsMi4wNi0yLjAxLDMuNzMtNC4wOCw0LjM3LTYuMkMzMi44MSwyLjQ3LDI2LjA0LTEuOTEsMTkuOTcsLjgyWm0tLjMsMS41MmMuMTMsLjEsMS45NCwxLjg3LDMuMjIsNi44NS0uNjgsMS4wOC0yLjA2LDMuMTItMi43Niw0LjE1LDEuMzUtMi40Mi0zLjktOC42Ni0zLjktOC42NiwxLTEuMDUsMi4wNy0xLjgzLDMuNDQtMi4zM1ptLTcuNzcsLjA3YzEuMjksLjUyLDIuMTgsMS4xOSwyLjk0LDIuMTgsMCwwLTQuODQsNS4xNS00Ljg5LDcuNDItLjY3LTEuMDctMS4wOS0xLjUyLTEuNzEtMi43NiwuNTEtMS43NCwxLjk3LTUuNTUsMy42Ny02Ljg0Wm0tMS45Ni0uOTJjLS4zLC4xMi0yLjMsMS4wMS01LjQsMy4zNkMxLjc0LDYuOTksMS4zMiw3LjUsMS4yNCw3Ljc5LC40MiwyLjI3LDYuMjcsMCw5Ljk0LDEuNVpNMS44NCw5LjY5Yy4wOS0uMywuNTctMS44NCwzLjQzLTQsMy4yNy0yLjUsNS41MS0zLjU3LDUuNTktMy42LTEuODEsMS4zNy0zLjAzLDQuOTMtMy41OCw2Ljc5LS40MSwxLjA1LTEuNTgsMi43Mi0yLjE0LDUuMzYtMS45My0xLjQ0LTIuODItMy4wNi0zLjMtNC41NFptMTMuMTEsMTQuOTFjLS42MS0yLjQzLTguOTUtOS41MS04Ljk1LTkuNTEsLjU4LTIuNzIsMS4zLTMuMTQsMS43MS00LjM0LDIuNjEsNC43Nyw3LjEyLDkuNjgsNy4yNCwxMy44NFptLTQuMzQtMTEuMzVjLjA1LTIuMzYsNC45Mi03Ljg0LDQuOTItNy44NCwxLjc0LDIuNzUsMi42OSw0LjAyLDMuMyw1LjI5LDIuMjcsNC43OC0xLjYyLDQuMzctMi45NywxMi43LTEuMDItMy41Ny0zLjEyLTYuMTgtNS4yNC0xMC4xNVptNS45OCwxMS4xMWMxLjUyLTcuNTcsNC4yNy05Ljk3LDYuODItMTQuMjcsMS4wMywxLjcyLDEuNCwyLjk5LDEuODgsNS4zLTMuNTcsMy41NS04LjA1LDYuMjYtOC43LDguOTdabTkuNTctOS43N2MtLjQ3LTIuMzEtMS4wOC0zLjkxLTIuMTEtNS42NC0xLjItNC42NS0zLjA0LTYuNC0zLjM3LTYuNjgsMy4zNywxLjk1LDcuNzksNC4xMyw5LjA3LDcuMTctLjUyLDEuNzYtMS45MSwzLjQ5LTMuNTksNS4xNVptMy45Ni02LjQyYy0xLjI2LTIuOTktNS40OS00LjcxLTguODItNi42NCw0LjYyLTEuOTgsOS41NCwyLjA3LDguODIsNi42NFoiLz48cGF0aCBjbGFzcz0iZCIgZD0iTTE1LjMyLDYuMjRjMCwxLjM3LS44NywyLjY1LTEuMDYsMy4wMS0zLjIyLDQuNDgtLjYsNy4xMiwxLjA1LDExLjE5LDUuMDctOC44MSwyLjMxLTYuNTQsMC0xNC4yWm0uMDgsNy40OWMtLjQ4LC45Mi0uNjksMi4xNi0uNjYsMy4zNy0uOTMtMS45My0xLjczLTMuNTEtLjA1LTUuODgsLjEzLS4yNCwuNjktMS4wNywuNjktMS45NiwxLjM5LDQuNjEsMi45OCwzLjc3LC41OCw4LjE3LC4xMS0xLjM1LS4wOC0yLjc2LS41Ni0zLjdaIi8+PC9nPjwvZz48L2c+PC9zdmc+';
 
@@ -451,8 +462,14 @@
   const LANG = (document.documentElement?.lang || (document.cookie.match(/(?:^|;\s*)lang=([a-z]{2})/i) || [])[1] || navigator.language || 'en').slice(0, 2).toLowerCase();
   const STRINGS = {
     en: {
+      translate: 'Translate', showOriginal: 'Show original', translating: 'Translating…', translatedByX: 'Translated by X',
+      translationFailed: 'Could not translate this post.', translationRetry: 'Retry translation',
+      shortcutTranslate: 'Translate selected post / show original', translationWait: 'Translation is limited. Try again in',
+      originalPost: 'Original post', threadDepth: 'Reply depth', conversationPath: 'Conversation path',
+      selectedPosition: 'Selected / loaded', noSelection: 'No selection',
       viewComments: 'View comments', commentsClickHint: 'View comments (R) · Ctrl/Cmd-click or middle-click: open and switch to X',
       openPostForeground: 'Open post and switch to tab', commentSort: 'Sort comments', commentRelevant: 'Most relevant',
+      openPostHint: 'Open post in background · Ctrl/Cmd-click or middle-click to switch to its tab',
       commentNavigation: '↑ / ↓ or K / J: select · Enter / R: replies · P: open and switch · O: background tab · Esc: back',
       commentRepliesTo: 'Replies to', commentMoreReplies: 'Load more replies in thread',
       commentSomeUnavailable: 'Some posts are unavailable.', commentsEmpty: 'No replies to show.',
@@ -527,8 +544,14 @@
       version: 'Version', updated: 'Updated', github: 'GitHub repository', issues: 'Report an issue',
     },
     ru: {
+      translate: 'Перевести', showOriginal: 'Показать оригинал', translating: 'Перевожу…', translatedByX: 'Переведено в X',
+      translationFailed: 'Не удалось перевести пост.', translationRetry: 'Повторить перевод',
+      shortcutTranslate: 'Перевести выбранный пост / показать оригинал', translationWait: 'X ограничил переводы. Попробуй через',
+      originalPost: 'Исходный пост', threadDepth: 'Уровень ответов', conversationPath: 'Путь обсуждения',
+      selectedPosition: 'Выбрано / загружено', noSelection: 'Ничего не выбрано',
       viewComments: 'Посмотреть комментарии', commentsClickHint: 'Посмотреть комментарии (R) · Ctrl/Cmd или средняя кнопка мыши: открыть X и перейти во вкладку',
       openPostForeground: 'Открыть пост и перейти во вкладку', commentSort: 'Сортировка комментариев', commentRelevant: 'Самые интересные',
+      openPostHint: 'Открыть пост в фоне · Ctrl/Cmd-клик или средняя кнопка — перейти во вкладку',
       commentNavigation: '↑ / ↓ или K / J: выбор · Enter / R: ответы · P: открыть и перейти · O: фоновая вкладка · Esc: назад',
       commentRepliesTo: 'Ответы на пост', commentMoreReplies: 'Загрузить ещё ответы в ветке',
       commentSomeUnavailable: 'Некоторые посты недоступны.', commentsEmpty: 'Пока нет ответов.',
@@ -737,10 +760,11 @@
   }
   const compactCountFmt = new Intl.NumberFormat(LANG === 'ru' ? 'ru' : 'en', { notation: 'compact', maximumFractionDigits: 1 });
 
-  function commentCountMarkup(tweet) {
-    if (!Number.isFinite(tweet.replyCount) || tweet.replyCount < 0) return '';
-    const label = escapeHtml(`${T.comments}: ${tweet.replyCount}`);
-    return `<a class="xg-comments" data-xg-comment-id="${escapeHtml(tweet.id)}" href="${escapeHtml(postLink(tweet.url))}" target="_blank" rel="noopener noreferrer" title="${label} · ${escapeHtml(T.commentsClickHint)}" aria-label="${label} · ${escapeHtml(T.viewComments)}" aria-keyshortcuts="R">${ICONS.comment}<span>${formatCount(tweet.replyCount)}</span></a>`;
+  function commentCountMarkup(tweet, { always = false } = {}) {
+    const known = Number.isFinite(tweet.replyCount) && tweet.replyCount >= 0;
+    if (!known && !always) return '';
+    const label = escapeHtml(known ? `${T.comments}: ${tweet.replyCount}` : T.comments);
+    return `<a class="xg-comments" data-xg-comment-id="${escapeHtml(tweet.id)}" href="${escapeHtml(postLink(tweet.url))}" target="_blank" rel="noopener noreferrer" title="${label} · ${escapeHtml(T.commentsClickHint)}" aria-label="${label} · ${escapeHtml(T.viewComments)}" aria-keyshortcuts="R">${ICONS.comment}<span>${known ? formatCount(tweet.replyCount) : escapeHtml(T.comments)}</span></a>`;
   }
 
   const dateLocale = LANG === 'ru' ? 'ru' : 'en';
@@ -2184,7 +2208,7 @@
       return image ? `<a style="aspect-ratio:${ratio}" data-xg-quote-depth="${depth}" data-xg-quote-index="${index}" href="${escapeHtml(href || image)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(image)}" alt="${escapeHtml(m.kind === 'photo' ? T.photos : T.videos)}" loading="lazy">${m.kind !== 'photo' ? `<span class="xg-play-center" aria-hidden="true">${ICONS.play}</span><span class="xg-play">${ICONS.play}${m.kind === 'gif' ? 'GIF' : formatDuration(m.duration)}</span>` : ''}</a>` : '';
     }).join('')}</div>` : '';
     const repost = tweet.repostedBy ? `<div class="xg-repost-label">${ICONS.repost}<span>${escapeHtml(T.reposted)}${tweet.repostedBy.screenName ? ` · @${escapeHtml(tweet.repostedBy.screenName)}` : ''}</span></div>` : '';
-    return `<div class="xg-post${quote ? ' xg-post-quote' : ''}">${repost}${header}${postBodyMarkup(tweet.text, { collapse, quote })}${thumbnails}${quoted}</div>`;
+    return `<div class="xg-post${quote ? ' xg-post-quote' : ''}">${repost}${header}${translationMarkup(tweet, { collapse })}${thumbnails}${quoted}</div>`;
   }
 
   function refreshPostExpansion(host) {
@@ -2212,6 +2236,172 @@
     body.dataset.collapsed = String(!expand);
     button.setAttribute('aria-expanded', String(expand));
     button.textContent = expand ? T.showLess : T.showMore;
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     Post translation: shared text state, with originals preserved
+     ═══════════════════════════════════════════════════════════════════════ */
+
+  function translationLanguage() {
+    const cookie = (document.cookie.match(/(?:^|;\s*)lang=([^;]+)/) || [])[1];
+    return [document.documentElement?.lang, cookie, navigator.language, 'en']
+      .find(value => typeof value === 'string' && /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(value));
+  }
+
+  async function readPostTranslation(response, signal) {
+    if (!response.body) throw new ApiError(T.translationFailed);
+    const reader = response.body.getReader(), decoder = new TextDecoder();
+    let pending = '', text = '', bytes = 0, finished = false;
+    const consume = line => {
+      if (!line.trim()) return;
+      let chunk;
+      try { chunk = JSON.parse(line); } catch { throw new ApiError(T.translationFailed); }
+      if (chunk.error) throw new ApiError(T.translationFailed);
+      if (chunk.result?.content_type === 'POST' && typeof chunk.result.text === 'string') text += chunk.result.text;
+    };
+    const abort = () => { void reader.cancel().catch(() => {}); };
+    signal?.addEventListener('abort', abort, { once: true });
+    try {
+      while (true) {
+        signal?.throwIfAborted();
+        const { value, done } = await reader.read();
+        signal?.throwIfAborted();
+        bytes += value?.byteLength || 0;
+        if (bytes > 2 * 1024 * 1024) throw new ApiError(T.translationFailed);
+        pending += decoder.decode(value, { stream: !done });
+        let newline;
+        while ((newline = pending.indexOf('\n')) >= 0) {
+          if (newline > 1024 * 1024) throw new ApiError(T.translationFailed);
+          consume(pending.slice(0, newline)); pending = pending.slice(newline + 1);
+        }
+        if (pending.length > 1024 * 1024) throw new ApiError(T.translationFailed);
+        if (done) { consume(pending); finished = true; break; }
+      }
+      if (!text.trim()) throw new ApiError(T.translationFailed);
+      return text.trim();
+    } finally {
+      signal?.removeEventListener('abort', abort);
+      if (!finished) void reader.cancel().catch(() => {});
+      reader.releaseLock();
+    }
+  }
+
+  async function fetchPostTranslation(id, language, { signal, viewerSession = ViewerSession.current() } = {}) {
+    if (!/^\d+$/.test(id) || !viewerSession.viewer || !csrfToken()) throw new ApiError(T.loginRequired);
+    const deadline = AbortSignal.timeout(30_000);
+    signal = signal ? AbortSignal.any([signal, deadline]) : deadline;
+    const url = 'https://api.x.com/2/grok/translation.json';
+    const config = await XWebApi.get();
+    const transaction = await XWebApi.transaction(url, 'POST', config);
+    signal.throwIfAborted();
+    if (viewerSession !== ViewerSession.current()) throw new ApiError(T.requestCancelled);
+    const response = await fetch(url, {
+      method: 'POST', mode: 'cors', credentials: 'include', signal,
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${BEARER}`,
+        'x-csrf-token': csrfToken(), 'x-twitter-auth-type': 'OAuth2Session',
+        'x-twitter-active-user': 'yes', 'x-twitter-client-language': LANG,
+        ...(transaction ? { 'x-client-transaction-id': transaction } : {}) },
+      body: JSON.stringify({ content_type: 'POST', id, dst_lang: language }),
+    });
+    const status = ApiStatus.record('PostTranslation', response);
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => {});
+      throw new ApiError(T.translationFailed, { status: response.status, retryAt: status.retryAt });
+    }
+    const text = await readPostTranslation(response, signal);
+    if (viewerSession !== ViewerSession.current()) throw new ApiError(T.requestCancelled);
+    return text;
+  }
+
+  const PostTranslations = {
+    states: new Map(), session: null, pausedUntil: 0,
+    syncSession() {
+      const session = ViewerSession.current();
+      if (session !== this.session) {
+        this.cancel(); this.states.clear(); this.pausedUntil = 0; this.session = session;
+      }
+      return session;
+    },
+    cancel() { for (const state of this.states.values()) state.controller?.abort(); },
+    get(tweet) {
+      const session = this.syncSession(), language = translationLanguage();
+      const key = `${language}:${tweet.id}`;
+      if (!this.states.has(key)) this.states.set(key, { key, id: String(tweet.id), language, session,
+        original: tweet.text || '', translated: '', show: false, busy: false, error: '' });
+      const state = this.states.get(key);
+      if (tweet.text?.length > state.original.length) state.original = tweet.text;
+      return state;
+    },
+    current(state) { return state.session === this.syncSession() && this.states.get(state.key) === state; },
+    async toggle(state) {
+      if (!state?.original || !this.current(state) || state.busy) return;
+      if (state.translated) { state.show = !state.show; this.render(state); return; }
+      if (this.pausedUntil > Date.now()) {
+        showLikeNotice(`${T.translationWait} ${Math.ceil((this.pausedUntil - Date.now()) / 1000)} ${T.seconds}.`); return;
+      }
+      state.busy = true; state.error = ''; state.controller = new AbortController(); this.render(state);
+      try {
+        const translated = await fetchPostTranslation(state.id, state.language, { signal: state.controller.signal, viewerSession: state.session });
+        if (!this.current(state) || state.controller.signal.aborted) return;
+        state.translated = translated; state.show = true;
+      } catch (error) {
+        if (!this.current(state) || state.controller.signal.aborted) return;
+        state.error = `${T.translationFailed} ${userErrorMessage(error)}`;
+        if (error.status === 429) this.pausedUntil = error.retryAt || Date.now() + 60_000;
+        showLikeNotice(state.error);
+      } finally {
+        state.busy = false; state.controller = null;
+        if (this.current(state)) this.render(state);
+      }
+    },
+    render(state) {
+      const text = state.show ? state.translated : state.original;
+      const cards = new Set();
+      for (const host of document.querySelectorAll('.xg-translation')) {
+        if (host.dataset.translationKey !== state.key) continue;
+        const copy = host.querySelector('.xg-post-copy');
+        if (copy && copy.textContent !== text) copy.innerHTML = postTextMarkup(text);
+        const caption = host.querySelector('.xg-card-text-copy');
+        if (caption) caption.textContent = text;
+        const line = host.querySelector('.xg-card-text-line');
+        if (line) line.textContent = text.split(/\r?\n/).find(value => value.trim()) || '';
+        const button = host.querySelector('.xg-translate');
+        button.textContent = this.label(state); button.disabled = state.busy;
+        button.setAttribute('aria-pressed', String(state.show)); button.setAttribute('aria-busy', String(state.busy));
+        const status = host.querySelector('.xg-translation-status');
+        status.textContent = state.error || (state.show ? T.translatedByX : '');
+        status.hidden = !status.textContent;
+        refreshPostExpansion(host);
+        const card = host.closest('.xg-card');
+        if (card) cards.add(card);
+      }
+      if (cards.size) document.getElementById('xg-root')?.dispatchEvent(new CustomEvent('xg-translation-change', { detail: { cards } }));
+    },
+    label(state) { return state.busy ? T.translating : state.show ? T.showOriginal : state.error ? T.translationRetry : T.translate; },
+  };
+
+  function translationActions(state) {
+    return `<div class="xg-translation-actions"><button type="button" class="xg-translate" aria-keyshortcuts="Shift+T" aria-pressed="${state.show}" aria-busy="${state.busy}"${state.busy ? ' disabled' : ''} title="${escapeHtml(T.shortcutTranslate)} (${escapeHtml(state.language)}) · Shift+T">${escapeHtml(PostTranslations.label(state))}</button><span class="xg-translation-status" role="status"${state.error || state.show ? '' : ' hidden'}>${escapeHtml(state.error || (state.show ? T.translatedByX : ''))}</span></div>`;
+  }
+
+  function translationMarkup(tweet, options) {
+    if (!tweet.text) return '';
+    const state = PostTranslations.get(tweet);
+    return `<div class="xg-translation" data-translation-key="${escapeHtml(state.key)}">${translationActions(state)}${postBodyMarkup(state.show ? state.translated : tweet.text, options)}</div>`;
+  }
+
+  function translatePostAction(event, tweet = null) {
+    const button = event.target?.closest?.('.xg-translate');
+    const host = event.target?.closest?.('.xg-translation')
+      || event.target?.closest?.('.xg-post')?.querySelector(':scope > .xg-translation');
+    let state = host ? PostTranslations.states.get(host.dataset.translationKey) : null;
+    if (event.type !== 'click' && tweet) {
+      let selected = tweet;
+      while (selected && selected.id !== state?.id) selected = selected.quote;
+      if (!selected) state = tweet.text ? PostTranslations.get(tweet) : null;
+    }
+    if (event.type === 'click' && !button) return;
+    if (state) { event.preventDefault(); event.stopPropagation(); void PostTranslations.toggle(state); }
   }
 
   /* ═══════════════════════════════════════════════════════════════════════
@@ -2840,6 +3030,10 @@
     else onOpen?.(link.dataset.xgCommentId);
   }
 
+  function positionCount(index, total) {
+    return `${Number.isInteger(index) && index >= 0 && index < total ? index + 1 : '—'} / ${total}`;
+  }
+
   class CommentsViewer {
     constructor(owner, tweet) {
       this.owner = owner;
@@ -2853,6 +3047,7 @@
 
     newState(focal, rankingMode = 'Relevance') {
       return { focal, rankingMode, posts: [], cursor: null, continuations: [], consumed: new Set(),
+        pages: 0, pageById: new Map(), selectionRevision: 0,
         selected: -1, scrollTop: 0, ended: false, loading: false, loaded: false, autoPaused: false, error: null, unavailable: 0 };
     }
 
@@ -2871,7 +3066,9 @@
 
     navigate(tweet, push = true) {
       if (!tweet || !this.valid()) return;
+      if (push && tweet.id === this.state.focal.id) return;
       this.state.scrollTop = this.list?.scrollTop || 0;
+      this.sort?.toggle(false);
       this.cancel(); this.closeMedia(); this.pauseMedia();
       if (push) this.history.push(this.state);
       this.state = this.newState(tweet, this.state.rankingMode);
@@ -2882,8 +3079,15 @@
     back() {
       if (this.media) { this.closeMedia(); return; }
       if (!this.history.length) { this.close(); return; }
-      this.cancel(); this.pauseMedia();
-      this.state = this.history.pop();
+      this.backTo(this.history.length - 1);
+    }
+
+    backTo(index) {
+      if (!Number.isInteger(index) || index < 0 || index >= this.history.length || !this.valid()) return;
+      this.sort?.toggle(false);
+      this.cancel(); this.closeMedia(); this.pauseMedia();
+      this.state = this.history[index];
+      this.history.length = index;
       this.render();
       this.select(this.state.selected, { focus: true, scroll: false });
     }
@@ -2891,6 +3095,7 @@
     async load(continuation = null) {
       const state = this.state;
       if (!this.valid() || state.loading || (!continuation && state.ended)) return;
+      const selectionRevision = state.selectionRevision;
       if (state.error?.retryAt > Date.now()) { this.renderStatus(); return; }
       const cursor = continuation?.cursor || state.cursor;
       this.controller = new AbortController();
@@ -2903,11 +3108,13 @@
         if (!this.valid() || request !== this.request || state !== this.state) return;
         if (page.focal) {
           state.focal = page.focal;
-          if (page.focal.id === this.rootTweet.id) { this.rootTweet = page.focal; this.renderRoot(); }
+          if (page.focal.id === this.rootTweet.id) this.rootTweet = page.focal;
         }
         const selectedId = state.posts[state.selected]?.id;
         const known = new Set(state.posts.map(post => post.id));
         const added = page.tweets.filter(post => !known.has(post.id) && (known.add(post.id), true));
+        const pageNumber = continuation ? state.pageById.get(continuation.afterId) || state.pages : ++state.pages;
+        for (const post of added) state.pageById.set(post.id, pageNumber);
         const after = continuation?.afterId ? state.posts.findIndex(post => post.id === continuation.afterId) : -1;
         state.posts.splice(after >= 0 ? after + 1 : state.posts.length, 0, ...added);
         if (cursor) state.consumed.add(cursor);
@@ -2922,7 +3129,8 @@
           && !state.continuations.some(other => other.cursor === item.cursor)) state.continuations.push(item);
         state.unavailable += page.unavailable;
         state.autoPaused = !added.length;
-        state.selected = selectedId ? state.posts.findIndex(post => post.id === selectedId) : state.posts.length ? 0 : -1;
+        state.selected = selectedId ? state.posts.findIndex(post => post.id === selectedId)
+          : !state.loaded && selectionRevision === state.selectionRevision && state.posts.length ? 0 : -1;
         state.loading = false; state.loaded = true;
         this.render();
       } catch (error) {
@@ -2953,16 +3161,16 @@
       this.backButton = this.button(T.back, ICONS.chevronLeft, () => this.back());
       const close = this.button(T.close, ICONS.close, () => this.close());
       this.heading = el('strong');
-      this.sort = el('select', 'xg-comments-sort'); this.sort.setAttribute('aria-label', T.commentSort);
-      for (const [value, label] of [['Relevance', T.commentRelevant], ['Recency', T.recent], ['Likes', T.popular]]) {
-        const option = el('option'); option.value = value; option.textContent = label; this.sort.append(option);
-      }
-      this.sort.addEventListener('change', () => { this.state.rankingMode = this.sort.value; this.navigate(this.state.focal, false); });
-      toolbar.append(this.backButton, this.heading, this.sort,
+      this.sort = new ChoiceMenu(T.commentSort,
+        [['Relevance', T.commentRelevant, ICONS.comment], ['Recency', T.recent, ICONS.clock], ['Likes', T.popular, ICONS.heart]],
+        value => { this.state.rankingMode = value; this.navigate(this.state.focal, false); });
+      toolbar.append(this.backButton, this.heading, this.sort.root,
         this.button(T.commentRefresh, null, () => this.navigate(this.state.focal, false)), close);
       this.preview = el('div', 'xg-comments-preview');
+      this.breadcrumbs = el('nav', 'xg-comments-path');
+      this.breadcrumbs.setAttribute('aria-label', T.conversationPath);
       this.threadTitle = el('div', 'xg-comments-thread-title');
-      header.append(toolbar, this.preview, this.threadTitle);
+      header.append(toolbar, this.breadcrumbs, this.preview, this.threadTitle);
       this.body = el('div', 'xg-comments-body');
       this.list = el('div', 'xg-comments-list'); this.list.tabIndex = -1;
       this.list.setAttribute('aria-label', T.comments);
@@ -2975,7 +3183,11 @@
           && this.list.scrollHeight - this.list.scrollTop - this.list.clientHeight < 250) void this.load();
       }, { passive: true });
       root.addEventListener('click', togglePostExpansion);
-      const comments = event => openComments(event, id => { const post = this.lookup(id); if (post) this.navigate(post); });
+      root.addEventListener('click', () => this.sort.toggle(false));
+      const comments = event => {
+        openPostAction(event);
+        openComments(event, id => { const post = this.lookup(id); if (post) this.navigate(post); });
+      };
       root.addEventListener('click', comments); root.addEventListener('auxclick', comments);
       this.inertNodes = [...this.owner.root.children].map(node => [node, node.inert]);
       for (const [node] of this.inertNodes) node.inert = true;
@@ -2990,7 +3202,10 @@
 
     renderRoot() {
       if (!this.preview) return;
-      this.preview.replaceChildren(this.postCard(this.rootTweet, true));
+      if (this.previewTweet === this.state.focal) return;
+      this.previewTweet = this.state.focal;
+      this.preview.classList.remove('xg-comments-preview-expanded');
+      this.preview.replaceChildren(this.postCard(this.state.focal, true));
     }
 
     postCard(tweet, preview = false) {
@@ -3000,8 +3215,15 @@
         card.tabIndex = -1;
         card.addEventListener('click', () => this.select(this.state.posts.findIndex(post => post.id === tweet.id)), true);
         card.addEventListener('focusin', () => this.select(this.state.posts.findIndex(post => post.id === tweet.id)));
+      } else {
+        card.addEventListener('click', () => this.select(-1), true);
+        card.addEventListener('focusin', () => this.select(-1));
       }
       card.innerHTML = postMarkup(tweet, { collapse: false });
+      if (!preview) {
+        card.pageLabel = el('div', 'xg-comment-page'); card.pageLabel.hidden = true;
+        card.prepend(card.pageLabel);
+      }
       for (const link of card.querySelectorAll('[data-xg-quote-depth]')) link.addEventListener('click', event => {
         if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
         let quoted = tweet;
@@ -3022,17 +3244,20 @@
       if (attachments.children.length) card.append(attachments);
       const actions = el('div', 'xg-comment-actions');
       actions.append(createLikeButton(tweet));
-      const replies = el('a', 'xg-comments', `${ICONS.comment}<span>${Number.isFinite(tweet.replyCount) ? formatCount(tweet.replyCount) : escapeHtml(T.comments)}</span>`);
-      replies.href = postLink(tweet.url); replies.dataset.xgCommentId = tweet.id;
-      replies.title = T.commentsClickHint; replies.setAttribute('aria-label', T.viewComments);
-      replies.target = '_blank'; replies.rel = 'noopener noreferrer';
-      actions.append(replies, this.button(T.openPostForeground, ICONS.external, () => openInForeground(tweet.url)),
+      const replies = el('span', 'xg-comment-replies', commentCountMarkup(tweet, { always: true }));
+      actions.append(replies, createPostLink(tweet),
         this.button(T.copyPostUrl, ICONS.link, () => this.owner.copyPostUrl({ tweet })));
-      if (preview) actions.append(this.button(T.showMore, null, event => {
-        const expanded = this.preview.classList.toggle('xg-comments-preview-expanded');
-        event.currentTarget.querySelector('span').textContent = expanded ? T.showLess : T.showMore;
-        event.currentTarget.setAttribute('aria-expanded', String(expanded));
-      }));
+      if (preview) {
+        const expanded = this.preview.classList.contains('xg-comments-preview-expanded');
+        const toggle = this.button(expanded ? T.showLess : T.showMore, null, event => {
+          const expanded = this.preview.classList.toggle('xg-comments-preview-expanded');
+          const label = expanded ? T.showLess : T.showMore;
+          event.currentTarget.querySelector('span').textContent = label;
+          event.currentTarget.title = label; event.currentTarget.setAttribute('aria-label', label);
+          event.currentTarget.setAttribute('aria-expanded', String(expanded));
+        });
+        toggle.setAttribute('aria-expanded', String(expanded)); actions.append(toggle);
+      }
       card.append(actions);
       if (preview && attachments.children.length) card.prepend(attachments);
       return card;
@@ -3041,17 +3266,34 @@
     render() {
       if (!this.root) return;
       const state = this.state, changed = this.renderedState !== state;
-      this.heading.textContent = `${T.comments} · ${state.posts.length}`;
-      this.sort.value = state.rankingMode;
+      this.renderRoot();
+      this.sort.setValue(state.rankingMode);
       this.backButton.disabled = !this.history.length && !this.media;
-      this.threadTitle.textContent = state.focal.id === this.rootTweet.id ? T.commentNavigation
-        : `${T.commentRepliesTo} @${state.focal.screenName || ''} · ${state.focal.text || ''}`;
-      this.threadTitle.title = this.threadTitle.textContent;
+      this.backButton.title = this.history.length ? `${T.back} · ${T.threadDepth} ${this.history.length - 1}` : T.back;
+      this.threadTitle.textContent = this.history.length
+        ? `${T.commentRepliesTo} ${state.focal.screenName ? `@${state.focal.screenName}` : state.focal.authorName || 'X'} · ${T.threadDepth} ${this.history.length}`
+        : T.commentNavigation;
+      this.root.classList.toggle('xg-comments-in-thread', this.history.length > 0);
+      if (changed) {
+        this.breadcrumbs.replaceChildren();
+        [...this.history, state].forEach((entry, index) => {
+          if (index) this.breadcrumbs.append(el('span', 'xg-path-separator', ICONS.chevronRight));
+          const label = index ? `${index}. ${entry.focal.screenName ? `@${entry.focal.screenName}` : entry.focal.authorName || T.comments}` : T.originalPost;
+          const button = this.button(label, null, () => this.backTo(index), 'xg-path-step');
+          button.title = `${label}${entry.focal.text ? ` · ${entry.focal.text}` : ''}`;
+          if (entry === state) { button.setAttribute('aria-current', 'page'); button.disabled = true; }
+          this.breadcrumbs.append(button);
+        });
+      }
       if (changed) { this.pauseMedia(); this.rows.replaceChildren(); this.rowNodes = new Map(); this.renderedState = state; }
       let before = this.rows.firstChild;
+      const seenPages = new Set();
       for (const tweet of state.posts) {
         let row = this.rowNodes.get(tweet.id);
         if (!row) { row = this.postCard(tweet); this.rowNodes.set(tweet.id, row); }
+        const page = state.pageById.get(tweet.id);
+        row.pageLabel.hidden = !page || seenPages.has(page);
+        if (!row.pageLabel.hidden) { row.pageLabel.textContent = `${T.page} ${page}`; seenPages.add(page); }
         row.classList.toggle('xg-comment-nested', Boolean(tweet.replyToId && tweet.replyToId !== state.focal.id));
         if (row !== before) this.rows.insertBefore(row, before);
         before = row.nextSibling;
@@ -3083,14 +3325,18 @@
     }
 
     select(index, { focus = false, scroll = false } = {}) {
-      if (index < 0 || !this.state.posts.length) return;
-      index = clamp(index, 0, this.state.posts.length - 1);
+      index = index < 0 || !this.state.posts.length ? -1 : clamp(index, 0, this.state.posts.length - 1);
       this.state.selected = index;
+      this.state.selectionRevision++;
+      if (this.heading) {
+        this.heading.textContent = `${T.comments} · ${positionCount(index, this.state.posts.length)}`;
+        this.heading.title = T.selectedPosition;
+      }
       for (const [id, row] of this.rowNodes || []) {
-        const selected = id === this.state.posts[index].id;
+        const selected = id === this.state.posts[index]?.id;
         row.classList.toggle('xg-comment-selected', selected); row.tabIndex = selected ? 0 : -1;
       }
-      const row = this.rowNodes?.get(this.state.posts[index].id);
+      const row = this.rowNodes?.get(this.state.posts[index]?.id);
       if (focus) row?.focus({ preventScroll: true });
       if (scroll) row?.scrollIntoView({ block: 'nearest' });
     }
@@ -3101,6 +3347,8 @@
       const consume = () => { event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation?.(); };
       const key = /^Key[A-Z]$/.test(event.code || '') ? event.code.slice(3).toLowerCase() : event.key.toLowerCase();
       const item = { tweet: this.selectedTweet(), media: this.media?.tweet.media[this.media.index] || this.selectedTweet()?.media?.[0] };
+      const choice = event.target?.closest?.('.xg-menu-wrap')?.choiceMenu;
+      if (choice?.onKeyDown(event) && event.key !== 'Tab') return;
       if (event.key === 'Escape') { consume(); this.back(); return; }
       if (event.key === 'Tab') {
         const elements = [...this.root.querySelectorAll('button, a[href], select, [tabindex="0"], video[controls]')]
@@ -3121,6 +3369,7 @@
         return;
       }
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (key === 't' && event.shiftKey) { consume(); if (!event.repeat) translatePostAction(event, item.tweet); return; }
       if ((event.key === 'Enter' || event.key === ' ') && event.target?.closest?.('button, a, [role="button"]')) {
         if (event.repeat && event.target.closest('.xg-like-button')) consume();
         return;
@@ -3152,18 +3401,20 @@
       if (!tweet.media?.length || !this.valid()) return;
       this.closeMedia(); this.pauseMedia();
       const root = el('section', 'xg-lb xg-comment-media'); root.tabIndex = -1;
-      root.setAttribute('aria-label', T.photos);
-      root.innerHTML = `<div class="xg-lb-top"><button class="xg-round xg-comment-media-close" aria-label="${T.close}">${ICONS.close}</button><span class="xg-lb-counter"></span><div class="xg-zoom-controls"><button class="xg-round xg-zoom-out" aria-label="${T.zoomOut}">${ICONS.minus}</button><button class="xg-zoom-fit" aria-label="${T.zoomFit}">100%</button><button class="xg-round xg-zoom-in" aria-label="${T.zoomIn}">${ICONS.plus}</button></div></div>
-        <div class="xg-lb-stage"><button class="xg-lb-nav xg-lb-prev" aria-label="${T.prev}">${ICONS.chevronLeft}</button><div class="xg-lb-viewport"><img class="xg-lb-img" alt=""><video class="xg-lb-video" playsinline controls hidden></video></div><button class="xg-lb-nav xg-lb-next" aria-label="${T.next}">${ICONS.chevronRight}</button></div><div class="xg-comment-media-actions"></div>`;
-      this.media = { root, tweet, index, video: root.querySelector('video'), image: root.querySelector('img') };
+      root.setAttribute('role', 'group'); root.setAttribute('aria-label', T.tab);
+      root.innerHTML = mediaFrameMarkup() + '<div class="xg-comment-media-actions"></div>';
+      this.media = { root, tweet, index, previousFocus: document.activeElement, wheelAcc: 0, wheelAt: 0,
+        video: root.querySelector('.xg-lb-video'), image: root.querySelector('.xg-lb-img') };
       this.media.zoom = new LightboxZoom(root, () => {});
-      root.querySelector('.xg-comment-media-close').addEventListener('click', () => this.closeMedia());
+      root.querySelector('.xg-lb-close').addEventListener('click', () => this.closeMedia());
+      root.querySelector('.xg-lb-shortcuts').addEventListener('click', () => this.owner.openShortcutHelp());
       root.querySelector('.xg-lb-prev').addEventListener('click', () => this.showMedia(this.media.index - 1));
       root.querySelector('.xg-lb-next').addEventListener('click', () => this.showMedia(this.media.index + 1));
-      this.media.copy = this.button(T.copyFull, ICONS.copies, () => {
+      this.media.copy = this.button(T.copy, ICONS.copies, event => {
         const media = tweet.media[this.media.index];
-        if (media.kind === 'photo') this.owner.copySelectedPhoto({ tweet, media });
+        if (media.kind === 'photo') this.owner.copySelectedPhoto({ tweet, media }, event.currentTarget);
       });
+      this.media.copy.title = T.copyFull; this.media.copy.setAttribute('aria-label', T.copyFull);
       this.media.error = el('div', 'xg-comment-media-error'); this.media.error.hidden = true;
       root.append(this.media.error);
       for (const element of [this.media.image, this.media.video]) element.addEventListener('error', () => {
@@ -3173,7 +3424,26 @@
       root.querySelector('.xg-comment-media-actions').append(
         this.button(T.download, ICONS.download, event => downloadItem({ tweet, media: tweet.media[this.media.index] }, event.currentTarget)),
         this.media.copy,
-        this.button(T.openPostForeground, ICONS.external, () => openInForeground(tweet.url)));
+        createPostLink(tweet));
+      const view = this.media;
+      for (const type of ['timeupdate', 'loadedmetadata', 'durationchange', 'seeking', 'seeked', 'emptied', 'ended']) {
+        view.video.addEventListener(type, () => renderMediaProgress(root, this.media === view));
+      }
+      view.video.addEventListener('volumechange', () => {
+        if (this.media === view) this.owner.syncPlayerVolume(view.video, view.tweet.media[view.index]);
+      });
+      root.addEventListener('wheel', event => {
+        if (!this.media || !root.querySelector('.xg-lb-stage').contains(event.target)) return;
+        event.preventDefault();
+        if (event.shiftKey) navigateMediaWheel(view, event, delta => this.showMedia(view.index + delta));
+        else view.zoom.wheel(event);
+      }, { passive: false });
+      const viewport = root.querySelector('.xg-lb-viewport');
+      let pointerOnBackdrop = false;
+      viewport.addEventListener('pointerdown', event => { pointerOnBackdrop = event.target === viewport; }, true);
+      viewport.addEventListener('click', event => {
+        if (event.target === viewport && pointerOnBackdrop && Date.now() >= view.zoom.suppressClickUntil) this.closeMedia();
+      });
       this.list.inert = true; this.body.append(root); this.showMedia(index); root.focus(); this.backButton.disabled = false;
     }
 
@@ -3182,27 +3452,35 @@
       if (!view) return;
       view.index = clamp(index, 0, view.tweet.media.length - 1);
       const media = view.tweet.media[view.index];
-      view.error.hidden = true; view.copy.disabled = media.kind !== 'photo';
+      view.error.hidden = true; view.copy.hidden = media.kind !== 'photo';
+      view.copy.querySelector('span').textContent = T.copy;
       view.video.pause(); view.video.removeAttribute('src'); view.video.load();
       view.image.hidden = media.kind !== 'photo'; view.video.hidden = media.kind === 'photo';
       if (media.kind === 'photo') view.image.src = mediaUrl(media, 'orig');
       else {
+        view.image.removeAttribute('src');
         view.video.src = media.videoUrl; view.video.loop = media.kind === 'gif';
+        view.video.controls = media.kind !== 'gif'; view.video.poster = mediaUrl(media, 'large');
         this.owner.applyVolume(view.video, media); void view.video.play().catch(() => {});
       }
-      view.root.querySelector('.xg-lb-counter').textContent = `${view.index + 1} / ${view.tweet.media.length}`;
+      view.root.querySelector('.xg-lb-counter').textContent = `${T.photos} · ${positionCount(view.index, view.tweet.media.length)}`;
       view.root.querySelector('.xg-lb-prev').disabled = view.index === 0;
       view.root.querySelector('.xg-lb-next').disabled = view.index === view.tweet.media.length - 1;
       view.zoom.setMedia(media.w, media.h);
+      renderMediaProgress(view.root, true);
     }
 
     closeMedia() {
       if (!this.media) return;
+      const previousFocus = this.media.previousFocus;
       this.media.video.pause(); this.media.video.removeAttribute('src'); this.media.video.load();
       this.media.zoom.reset(); this.media.zoom.observer.disconnect(); this.media.root.remove(); this.media = null;
       this.list.inert = false; this.backButton.disabled = !this.history.length;
-      this.select(this.state.selected, { focus: true });
-      if (this.state.selected < 0) this.root?.focus({ preventScroll: true });
+      if (previousFocus?.isConnected && !previousFocus.closest('[inert]')) previousFocus.focus({ preventScroll: true });
+      else {
+        this.select(this.state.selected, { focus: true });
+        if (this.state.selected < 0) this.root?.focus({ preventScroll: true });
+      }
     }
 
     pauseMedia() { for (const video of this.root?.querySelectorAll('video') || []) video.pause(); }
@@ -3241,6 +3519,7 @@ html.xg-lock { overflow: hidden !important; }
 .xg-avatar { width: 34px; height: 34px; border-radius: 9999px; object-fit: cover; background: var(--xg-surface2); flex: none; display: inline-block; }
 .xg-heading-text { min-width: 0; max-width: 380px; }
 .xg-name { font-weight: 700; font-size: 17px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xg-heading-handle { color: var(--xg-text2); font-weight: 400; font-size: 13px; }
 .xg-sub { color: var(--xg-text2); font-size: 13px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .xg-tools { display: contents; }
 .xg-pill { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 9999px;
@@ -3266,13 +3545,16 @@ html.xg-lock { overflow: hidden !important; }
 .xg-seg .xg-round svg { width: 18px; height: 18px; }
 .xg-seg .xg-round[aria-pressed="true"] { background: var(--xg-accent); color: #fff; }
 .xg-seg .xg-round[aria-pressed="true"]:hover { filter: brightness(0.92); }
-@media (max-width: 1280px) { .xg-pill .xg-label { display: none; } .xg-pill { padding: 0 10px; } }
+@media (max-width: 1280px) { .xg-pill .xg-label, .xg-compact-choice > span { display: none; } .xg-pill { padding: 0 10px; } }
 .xg-menu-wrap { position: relative; }
-.xg-menu { position: absolute; top: 40px; right: 0; z-index: 5; min-width: 230px; padding: 4px 0; border-radius: 16px; background: var(--xg-bg); box-shadow: var(--xg-shadow); overflow: hidden; }
+.xg-menu { position: absolute; top: 40px; right: 0; z-index: 5; width: max-content; min-width: min(230px, calc(100vw - 16px)); max-width: calc(100vw - 16px); padding: 4px 0; border-radius: 16px; background: var(--xg-bg); box-shadow: var(--xg-shadow); overflow: auto; overscroll-behavior: contain; }
 .xg-menu-title { padding: 10px 16px 6px; font-size: 13px; color: var(--xg-text2); }
 .xg-menu-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; border: 0; background: transparent; color: var(--xg-text);
   font-weight: 700; font-size: 15px; cursor: pointer; text-align: left; }
 .xg-menu-item:hover { background: var(--xg-hover); }
+.xg-menu-item:focus-visible { background: var(--xg-hover); outline: 2px solid var(--xg-accent); outline-offset: -2px; }
+.xg-round:disabled, .xg-lb-nav:disabled { opacity: .4; cursor: default; }
+#xg-root :is(.xg-pill, .xg-round, .xg-lb-nav, .xg-zoom-fit):focus-visible { outline: 2px solid var(--xg-accent); outline-offset: 2px; }
 .xg-menu-item svg { width: 18px; height: 18px; }
 .xg-menu-item .xg-check { margin-left: auto; color: var(--xg-accent); visibility: hidden; }
 .xg-menu-item[aria-checked="true"] .xg-check { visibility: visible; }
@@ -3436,8 +3718,7 @@ html.xg-lock { overflow: hidden !important; }
 .xg-comments-viewer { position: fixed; inset: 0; z-index: 2147483120; display: flex; flex-direction: column; min-height: 0; background: var(--xg-bg); color: var(--xg-text); }
 .xg-comments-header { flex: none; border-bottom: 1px solid var(--xg-border); background: var(--xg-bg); }
 .xg-comments-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; max-width: 980px; margin: auto; }
-.xg-comments-toolbar strong { flex: 1; min-width: 100px; }
-.xg-comments-sort { font: inherit; max-width: 200px; min-width: 0; padding: 6px; border: 1px solid var(--xg-border); border-radius: 9999px; background: var(--xg-bg); color: var(--xg-text); }
+.xg-comments-toolbar strong { flex: 1 0 auto; min-width: max-content; white-space: nowrap; }
 .xg-comments-preview { max-width: 960px; margin: auto; padding: 0 12px 8px; max-height: 35vh; overflow: auto; overscroll-behavior: contain; }
 .xg-comments-preview-expanded { max-height: 45vh; }
 .xg-comments-preview:not(.xg-comments-preview-expanded) .xg-post-copy { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -3445,6 +3726,16 @@ html.xg-lock { overflow: hidden !important; }
 .xg-comments-preview .xg-comment-attachments { float: right; margin: 0 0 4px 8px; }
 .xg-comments-preview .xg-comment-thumbnail { width: 48px; height: 48px; }
 .xg-comments-thread-title { max-width: 960px; margin: auto; padding: 4px 12px; color: var(--xg-text2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xg-comments-path { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; max-width: 960px; max-height: 76px; overflow: auto; margin: auto; padding: 4px 12px 8px; }
+.xg-path-step { max-width: 180px; padding: 4px 8px; border: 0; border-radius: 9999px; color: var(--xg-accent); background: transparent; cursor: pointer; }
+.xg-path-step span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xg-path-step:hover { background: var(--xg-hover); }
+.xg-path-step[aria-current] { color: var(--xg-text); background: var(--xg-surface2); font-weight: 700; cursor: default; }
+.xg-path-step:focus-visible { outline: 2px solid var(--xg-accent); outline-offset: -2px; }
+.xg-path-separator { display: inline-flex; color: var(--xg-text2); }
+.xg-path-separator svg { width: 14px; height: 14px; }
+.xg-comments-in-thread .xg-comments-thread-title { color: var(--xg-accent); font-weight: 700; }
+.xg-comments-in-thread .xg-comments-preview { border-inline-start: 3px solid var(--xg-accent); }
 .xg-comments-body { position: relative; flex: 1; min-height: 0; }
 .xg-comments-list { height: 100%; overflow: auto; overscroll-behavior: contain; scroll-padding: 12px; }
 .xg-comments-rows, .xg-comments-list > .xg-status { max-width: 820px; margin: auto; }
@@ -3453,7 +3744,7 @@ html.xg-lock { overflow: hidden !important; }
 .xg-comment-selected { border-left-color: var(--xg-accent); background: var(--xg-surface); }
 .xg-comment:focus-visible { outline: 2px solid var(--xg-accent); outline-offset: -2px; }
 .xg-comment-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; clear: both; }
-.xg-comment-actions > .xg-comments { display: inline-flex; gap: 5px; align-items: center; padding: 6px 10px; }
+.xg-comment-actions .xg-comments { display: inline-flex; gap: 5px; align-items: center; padding: 6px 10px; }
 .xg-comment-actions svg { width: 18px; height: 18px; }
 .xg-comment-actions .xg-like-button { position: static; }
 .xg-comment-attachments { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -3461,15 +3752,14 @@ html.xg-lock { overflow: hidden !important; }
 .xg-comment-thumbnail img { width: 100%; height: 100%; object-fit: contain; }
 .xg-comment-play { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.25); color: #fff; }
 .xg-comment-play svg { width: 24px; height: 24px; }
-.xg-comment-media { position: absolute; z-index: 2; }
-.xg-comment-media-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 8px; }
+.xg-lb.xg-comment-media { position: absolute; z-index: 2; grid-template-columns: minmax(0,1fr); grid-template-rows: 53px minmax(0,1fr) auto; background: #000; }
+.xg-comment-media-actions { grid-column: 1; grid-row: 3; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 8px; }
 .xg-comment-media-actions .xg-pill { color: inherit; }
 .xg-comment-media-error { position: absolute; inset: 40% 12px auto; text-align: center; pointer-events: none; }
 @media (max-width: 600px) {
   .xg-comments-toolbar { gap: 4px; padding: 4px; }
   .xg-comments-toolbar .xg-pill { padding: 0 8px; font-size: 12px; }
-  .xg-comments-toolbar strong { min-width: 80px; }
-  .xg-comments-sort { max-width: 140px; font-size: 13px; }
+  .xg-comments-toolbar strong { min-width: max-content; }
   .xg-comment-actions .xg-pill { padding: 0 8px; font-size: 12px; }
   .xg-comment-nested { margin-left: 12px; }
 }
@@ -3542,6 +3832,26 @@ html.xg-lock { overflow: hidden !important; }
 .xg-quote-media > a:focus-visible { outline: 2px solid var(--xg-accent); outline-offset: -2px; }
 .xg-card-text { display: none; flex: none; position: relative; height: ${CARD_TEXT_HEIGHT}px; padding: 3px 10px; font-size: 13px; line-height: 18px; color: var(--xg-text); z-index: 3; }
 .xg-card-text-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xg-page-start { position: absolute; top: 8px; left: 8px; z-index: 2; padding: 2px 8px; border-radius: 9999px; background: var(--xg-bg-a); color: var(--xg-text); border: 1px solid var(--xg-border); font-size: 12px; line-height: 18px; pointer-events: none; }
+.xg-starts-page[data-kind="text"] .xg-text-content { padding-top: 36px; }
+.xg-starts-page .xg-count ~ .xg-page-start { top: 36px; }
+.xg-comment-page { color: var(--xg-text2); font-size: 12px; line-height: 20px; margin-bottom: 8px; border-bottom: 1px solid var(--xg-border); padding-bottom: 4px; }
+.xg-translation-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 13px; line-height: 20px; white-space: normal; }
+.xg-translate { padding: 2px 0; border: 0; background: transparent; color: var(--xg-accent); font: inherit; cursor: pointer; }
+.xg-translate:hover { text-decoration: underline; }
+.xg-translate:focus-visible { outline: 2px solid var(--xg-accent); outline-offset: 1px; border-radius: 3px; }
+.xg-translate:disabled { opacity: .7; cursor: progress; }
+.xg-translation-status { color: var(--xg-text2); font-size: 12px; }
+.xg-card-text[data-translation-key] .xg-card-text-line { padding-right: 45%; }
+.xg-card-text > .xg-translation-actions { position: absolute; bottom: 1px; right: 10px; max-width: 45%; margin: 0; background: var(--xg-surface); z-index: 1; }
+.xg-card-text > .xg-translation-actions .xg-translate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; padding: 0; }
+.xg-card-text .xg-translation-status { display: none; }
+.xg-card-text[data-translation-key] .xg-card-text-panel { padding-bottom: 27px; }
+@media (max-width: 900px) {
+  .xg-heading .xg-heading-text { display: block; }
+  .xg-heading { min-width: min(220px, calc(100vw - 64px)); }
+  .xg-heading .xg-sub { font-variant-numeric: tabular-nums; }
+}
 .xg-card-text-panel { position: absolute; bottom: 0; left: 0; right: 0; height: var(--xg-caption-height, ${CARD_TEXT_HEIGHT}px); box-sizing: border-box; padding: 3px 10px; background: var(--xg-surface); opacity: 0; overflow: hidden; pointer-events: none; transition: height .18s ease, opacity .14s ease, box-shadow .18s ease; }
 .xg-card-text-copy { display: block; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .xg-caption-expanded .xg-card-text-panel { opacity: 1; pointer-events: auto; overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 -4px 14px rgba(0,0,0,.3); }
@@ -3703,6 +4013,140 @@ html.xg-lock { overflow: hidden !important; }
     }).join('') + 'Z').join('');
   }
 
+  // Shared controls keep profile, feed and comments interactions in sync.
+  class ChoiceMenu {
+    constructor(label, options, onSelect, onOpen = () => {}) {
+      this.label = label; this.options = options; this.onOpen = onOpen;
+      this.root = el('div', 'xg-menu-wrap');
+      this.root.choiceMenu = this;
+      this.button = el('button', 'xg-pill'); this.button.type = 'button';
+      this.button.setAttribute('aria-haspopup', 'menu');
+      this.button.setAttribute('aria-expanded', 'false');
+      this.menu = el('div', 'xg-menu'); this.menu.hidden = true;
+      this.menu.setAttribute('role', 'menu'); this.menu.setAttribute('aria-label', label);
+      this.menu.append(el('div', 'xg-menu-title', escapeHtml(label)));
+      this.items = options.map(([value, text, icon]) => {
+        const item = el('button', 'xg-menu-item', `${icon || ''}<span>${escapeHtml(text)}</span><span class="xg-check">${ICONS.check}</span>`);
+        item.type = 'button'; item.tabIndex = -1; item.dataset.value = value;
+        item.setAttribute('role', 'menuitemradio');
+        item.addEventListener('click', () => { this.toggle(false); this.button.focus(); onSelect(value); });
+        this.menu.append(item);
+        return item;
+      });
+      this.root.append(this.button, this.menu);
+      this.button.addEventListener('click', event => { event.stopPropagation(); this.toggle(); });
+      this.menu.addEventListener('click', event => event.stopPropagation());
+      this.root.addEventListener('keydown', event => this.onKeyDown(event));
+      this.root.addEventListener('focusout', event => {
+        // activeElement can still be the body before a pointer-focused option receives focus.
+        if (!this.root.contains(event.relatedTarget)) this.toggle(false);
+      });
+    }
+
+    setValue(value, { title, label, icon } = {}) {
+      const option = this.options.find(option => option[0] === value) || this.options[0];
+      this.value = option[0];
+      this.button.innerHTML = `${icon ?? option[2] ?? ''}<span>${escapeHtml(label ?? option[1])}</span>${ICONS.chevron}`;
+      this.button.title = title || `${this.label}: ${label ?? option[1]}`;
+      this.button.setAttribute('aria-label', this.button.title);
+      for (const item of this.items) item.setAttribute('aria-checked', String(item.dataset.value === this.value));
+    }
+
+    toggle(force) {
+      const show = (force ?? this.menu.hidden) && !this.button.disabled;
+      if (show) this.onOpen();
+      this.menu.hidden = !show;
+      this.button.setAttribute('aria-expanded', String(show));
+      if (show) {
+        // Keep menus inside narrow viewports even when their trigger is at the left edge.
+        this.menu.style.left = ''; this.menu.style.right = '0';
+        const rect = this.menu.getBoundingClientRect();
+        if (rect.left < 8) { this.menu.style.right = 'auto'; this.menu.style.left = `${8 - this.root.getBoundingClientRect().left}px`; }
+        this.menu.style.maxHeight = `${Math.max(80, window.innerHeight - rect.top - 8)}px`;
+        (this.items.find(item => item.dataset.value === this.value) || this.items[0])?.focus({ preventScroll: true });
+      }
+    }
+
+    onKeyDown(event) {
+      if (this.menu.hidden) {
+        if (!['ArrowDown', 'ArrowUp'].includes(event.key) || this.button.disabled) return false;
+        event.preventDefault(); event.stopPropagation(); this.toggle(true);
+        if (event.key === 'ArrowUp') this.items.at(-1)?.focus();
+        return true;
+      }
+      if (event.key === 'Escape' || event.key === 'Tab') {
+        if (event.key === 'Escape') event.preventDefault();
+        this.toggle(false); this.button.focus();
+      } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+        event.preventDefault();
+        const index = this.items.indexOf(document.activeElement);
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? this.items.length - 1
+          : (index + (event.key === 'ArrowUp' ? -1 : 1) + this.items.length) % this.items.length;
+        this.items[next]?.focus();
+      } else if (event.repeat && ['Enter', ' '].includes(event.key)) event.preventDefault();
+      event.stopPropagation();
+      return true;
+    }
+  }
+
+  function createPostLink(tweet) {
+    const link = el('a', 'xg-pill xg-open', `${ICONS.external}<span>${T.open}</span>`);
+    link.href = postLink(tweet.url); link.target = '_blank'; link.rel = 'noopener noreferrer';
+    link.title = T.openPostHint; link.setAttribute('aria-label', T.open);
+    link.setAttribute('aria-keyshortcuts', 'O P');
+    return link;
+  }
+
+  function openPostAction(event) {
+    const link = event.target?.closest?.('.xg-open, .xg-lb-open');
+    if (!link || event.defaultPrevented || event.altKey || ![0, 1].includes(event.button)) return;
+    event.preventDefault(); event.stopPropagation();
+    if (event.button === 1 || event.ctrlKey || event.metaKey || event.shiftKey) openInForeground(link.href);
+    else openInBackground(link.href);
+  }
+
+  function mediaFrameMarkup() {
+    return `<div class="xg-lb-top">
+      <button type="button" class="xg-round xg-lb-close" title="${T.close}" aria-label="${T.close}">${ICONS.close}</button>
+      <span class="xg-lb-counter"></span><span class="xg-lb-group-counter" hidden></span>
+      <button type="button" class="xg-round xg-lb-shortcuts" title="${T.shortcuts} (?)" aria-label="${T.shortcuts}" aria-haspopup="dialog">?</button>
+      <div class="xg-zoom-controls" title="${T.zoomHint}">
+        <button type="button" class="xg-round xg-zoom-out" title="${T.zoomOut}" aria-label="${T.zoomOut}">${ICONS.minus}</button>
+        <button type="button" class="xg-zoom-fit" title="${T.zoomFit}" aria-label="${T.zoomFit}">100%</button>
+        <button type="button" class="xg-round xg-zoom-in" title="${T.zoomIn}" aria-label="${T.zoomIn}">${ICONS.plus}</button>
+      </div></div>
+      <div class="xg-lb-stage">
+        <button type="button" class="xg-lb-nav xg-lb-prev" title="${T.prev} (← / K)" aria-label="${T.prev}" aria-keyshortcuts="ArrowLeft K">${ICONS.chevronLeft}</button>
+        <div class="xg-lb-viewport"><img class="xg-lb-img" alt=""><video class="xg-lb-video" playsinline preload="metadata" hidden></video></div>
+        <div class="xg-lb-loader xg-spinner" role="status" aria-label="${T.loading}" hidden></div>
+        <button type="button" class="xg-lb-nav xg-lb-next" title="${T.next} (→ / J)" aria-label="${T.next}" aria-keyshortcuts="ArrowRight J">${ICONS.chevronRight}</button>
+      </div>
+      <div class="xg-lb-progress" role="progressbar" aria-label="${T.videoProgress}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><div class="xg-lb-progress-fill"></div></div>`;
+  }
+
+  function renderMediaProgress(root, active) {
+    const bar = root?.querySelector('.xg-lb-progress'), video = root?.querySelector('.xg-lb-video');
+    if (!bar || !video) return;
+    const visible = active && !video.hidden && video.readyState >= 1
+      && Number.isFinite(video.duration) && video.duration > 0 && Number.isFinite(video.currentTime);
+    const progress = visible ? clamp(video.currentTime / video.duration, 0, 1) : 0;
+    bar.hidden = !visible;
+    bar.querySelector('.xg-lb-progress-fill').style.transform = `scaleX(${progress})`;
+    bar.setAttribute('aria-valuenow', String(Math.round(progress * 100)));
+  }
+
+  function navigateMediaWheel(state, event, step) {
+    const now = performance.now();
+    const raw = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+    const delta = raw * (event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? 800 : 1);
+    if (!delta || now - state.wheelAt < (Math.abs(delta) >= WHEEL_STEP ? 40 : WHEEL_COOLDOWN)) return;
+    if (Math.sign(delta) !== Math.sign(state.wheelAcc)) state.wheelAcc = 0;
+    state.wheelAcc += delta;
+    if (Math.abs(state.wheelAcc) < WHEEL_STEP) return;
+    step(state.wheelAcc > 0 ? 1 : -1);
+    state.wheelAcc = 0; state.wheelAt = now;
+  }
+
   class Gallery {
     get isArtistFeed() { return !this.isHome && settings.source === 'feed'; }
     get isFeed() { return this.isHome || this.isArtistFeed; }
@@ -3841,6 +4285,7 @@ html.xg-lock { overflow: hidden !important; }
 
     close({ fromPopState = false } = {}) {
       if (!this.isOpen) return;
+      PostTranslations.cancel();
       this.comments?.close({ restoreFocus: false });
       this.saveReadingProgress();
       this.isOpen = false;
@@ -3915,12 +4360,22 @@ html.xg-lock { overflow: hidden !important; }
         return;
       }
       if (this.comments?.isOpen) { this.comments.onKeyDown(e); return; }
+      if (e.target?.closest?.('.xg-menu-wrap')?.choiceMenu?.onKeyDown(e)) return;
       // Preserve native activation of buttons/links. Holding Enter on a heart must not toggle repeatedly.
       if ((e.key === 'Enter' || e.key === ' ') && e.target?.closest?.('button, a, [role="button"]')) {
         if (e.repeat && e.target.closest('.xg-like-button')) consume();
         return;
       }
-      if (!modified && letter === 't') { consume(); if (!e.repeat) this.toggleCardText(); return; }
+      if (!modified && letter === 't') {
+        consume();
+        if (!e.repeat) {
+          if (e.shiftKey) {
+            const tweet = (this.lightboxIndex >= 0 ? this.lightboxItem() : this.selectedGridItem())?.tweet;
+            if (tweet) translatePostAction(e, tweet); else showLikeNotice(T.chooseItem);
+          } else this.toggleCardText();
+        }
+        return;
+      }
       if (!modified && e.key === '?') { consume(); if (!e.repeat) this.openShortcutHelp(); return; }
       const inViewer = this.lightboxIndex >= 0;
       if (inViewer && !modified && letter === 'i') { consume(); if (!e.repeat) this.togglePostDrawer(); return; }
@@ -3982,11 +4437,8 @@ html.xg-lock { overflow: hidden !important; }
       if (e.key === 'Enter' && !inMenu) {
         const item = this.selectedGridItem();
         if (item) { consume(); if (!e.repeat) this.openLightbox(item); }
-      } else if (e.key === 'Escape' && [this.sourceMenu, this.sortMenu, this.multiMenu, this.repliesMenu, this.volumeMenu].some((menu) => menu && !menu.hidden)) {
-        consume();
-        const button = !this.sourceMenu.hidden ? this.sourceBtn : !this.multiMenu.hidden ? this.multiBtn
-          : !this.repliesMenu.hidden ? this.repliesBtn : !this.volumeMenu.hidden ? this.soundBtn : this.sortBtn;
-        this.toggleSourceMenu(false); this.toggleMenu(false); this.toggleMultiMenu(false); this.toggleRepliesMenu(false); this.toggleVolumeMenu(false); button.focus();
+      } else if (e.key === 'Escape' && this.volumeMenu && !this.volumeMenu.hidden) {
+        consume(); this.toggleVolumeMenu(false); this.soundBtn.focus();
       }
       else if (e.key === 'Escape') { consume(); this.close(); }
       else if (e.key === '-' || e.key === '[') { consume(); this.setColumns(settings.columns - 1); }
@@ -4007,8 +4459,10 @@ html.xg-lock { overflow: hidden !important; }
       this.gridOrder = [];
       this.gridIndex = new Map();
       this.visibleIndex = new Map();
+      this.postPositions = new Map();
       list.forEach((item, index) => {
         this.visibleIndex.set(item, index);
+        if (!this.postPositions.has(item.tweet.id)) this.postPositions.set(item.tweet.id, this.postPositions.size);
         if (!item.el || item.el.hidden) return;
         this.gridIndex.set(item, this.gridOrder.length);
         this.gridOrder.push(item);
@@ -4055,6 +4509,7 @@ html.xg-lock { overflow: hidden !important; }
         this.postOutlines?.get(item.tweet?.id)?.svg.classList.add('xg-post-outline-active');
         this.scheduleReadingSave();
         this.renderReadingProgress(item.page);
+        this.renderSelectionCounts();
       }
       if (focus) item.el.querySelector('.xg-media')?.focus({ preventScroll: true });
       if (scroll) {
@@ -4298,7 +4753,7 @@ html.xg-lock { overflow: hidden !important; }
       panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-label', T.shortcuts);
       const rows = [['L', T.shortcutLike], ['← / → · K / J', T.shortcutNavigate], ['Enter', T.shortcutOpen],
         ['Ctrl+← / Ctrl+→', T.shortcutSeek],
-        ['Home / End', T.shortcutEnds], ['I', T.togglePostDrawer], ['T', T.textToggle], ['D', T.download], ['O', T.open], ['P', T.openPostForeground], ['R', T.viewComments], ['+ / −', T.shortcutZoom], ['0', T.shortcutFit],
+        ['Home / End', T.shortcutEnds], ['I', T.togglePostDrawer], ['T', T.textToggle], ['Shift+T', T.shortcutTranslate], ['D', T.download], ['O', T.open], ['P', T.openPostForeground], ['R', T.viewComments], ['+ / −', T.shortcutZoom], ['0', T.shortcutFit],
         ['Shift+C', T.copyPostUrl], ['Ctrl/Cmd+C', T.copyFull], ['Esc', T.shortcutClose], ['?', T.shortcuts]];
       panel.innerHTML = `<div class="xg-about-card">
         <button class="xg-round xg-about-close" aria-label="${T.close}">${ICONS.close}</button>
@@ -4405,86 +4860,26 @@ html.xg-lock { overflow: hidden !important; }
         tools.append(feeds, refresh);
       }
 
-      const sourceWrap = el('div', 'xg-menu-wrap');
-      this.sourceBtn = el('button', 'xg-pill');
-      this.sourceBtn.setAttribute('aria-haspopup', 'menu');
-      this.sourceBtn.setAttribute('aria-expanded', 'false');
-      this.sourceBtn.addEventListener('click', (e) => { e.stopPropagation(); this.toggleSourceMenu(); });
-      this.sourceMenu = el('div', 'xg-menu');
-      this.sourceMenu.setAttribute('role', 'menu');
-      this.sourceMenu.hidden = true;
-      this.sourceMenu.addEventListener('click', (e) => e.stopPropagation());
-      this.sourceMenu.append(el('div', 'xg-menu-title', T.source));
-      for (const [value, label, icon] of [['auto', T.sourceAuto, ICONS.copies], ['media', T.sourceMedia, ICONS.grid], ['originals', T.sourcePosts, ICONS.rows], ['feed', T.sourceFeed, ICONS.repost]]) {
-        const item = el('button', 'xg-menu-item', `${icon}<span>${label}</span><span class="xg-check">${ICONS.check}</span>`);
-        item.setAttribute('role', 'menuitemradio');
-        item.dataset.source = value;
-        item.addEventListener('click', () => { this.toggleSourceMenu(false); this.setSource(value); this.sourceBtn.focus(); });
-        this.sourceMenu.append(item);
-      }
-      sourceWrap.append(this.sourceBtn, this.sourceMenu);
-      this.renderSourceButton();
-
-      const multiWrap = el('div', 'xg-menu-wrap');
-      this.multiBtn = el('button', 'xg-pill');
-      this.multiBtn.setAttribute('aria-haspopup', 'menu');
-      this.multiBtn.setAttribute('aria-expanded', 'false');
-      this.multiBtn.addEventListener('click', (e) => { e.stopPropagation(); this.toggleMultiMenu(); });
-      this.multiMenu = el('div', 'xg-menu');
-      this.multiMenu.hidden = true;
-      this.multiMenu.setAttribute('role', 'menu');
-      this.multiMenu.addEventListener('click', (e) => e.stopPropagation());
-      this.multiMenu.append(el('div', 'xg-menu-title', T.multiMedia));
-      for (const [value, label] of [['all', T.multiAll], ['vertical', T.multiVertical], ['collapse', T.multiCollapse]]) {
-        const item = el('button', 'xg-menu-item', `${ICONS.copies}<span>${label}</span><span class="xg-check">${ICONS.check}</span>`);
-        item.dataset.multi = value;
-        item.setAttribute('role', 'menuitemradio');
-        item.addEventListener('click', () => { this.toggleMultiMenu(false); this.setMultiMedia(value); this.multiBtn.focus(); });
-        this.multiMenu.append(item);
-      }
-      multiWrap.append(this.multiBtn, this.multiMenu);
-      this.renderMultiButton();
-
-      // Replies: the Media timeline carries posts the author wrote as replies, this filters them out.
-      const repliesWrap = el('div', 'xg-menu-wrap');
-      this.repliesBtn = el('button', 'xg-pill');
-      this.repliesBtn.setAttribute('aria-haspopup', 'menu');
-      this.repliesBtn.setAttribute('aria-expanded', 'false');
-      this.repliesBtn.addEventListener('click', (e) => { e.stopPropagation(); this.toggleRepliesMenu(); });
-      this.repliesMenu = el('div', 'xg-menu');
-      this.repliesMenu.hidden = true;
-      this.repliesMenu.setAttribute('role', 'menu');
-      this.repliesMenu.addEventListener('click', (e) => e.stopPropagation());
-      this.repliesMenu.append(el('div', 'xg-menu-title', T.replies));
-      for (const [value, label] of [['all', T.repliesAll], ['threads', T.repliesThreads], ['none', T.repliesNone]]) {
-        const item = el('button', 'xg-menu-item', `${ICONS.reply}<span>${label}</span><span class="xg-check">${ICONS.check}</span>`);
-        item.dataset.replies = value;
-        item.setAttribute('role', 'menuitemradio');
-        item.addEventListener('click', () => { this.toggleRepliesMenu(false); this.setReplies(value); this.repliesBtn.focus(); });
-        this.repliesMenu.append(item);
-      }
-      repliesWrap.append(this.repliesBtn, this.repliesMenu);
-      this.renderRepliesButton();
-
-      // Sort menu
-      const sortWrap = el('div', 'xg-menu-wrap');
-      this.sortBtn = el('button', 'xg-pill');
-      this.sortBtn.setAttribute('aria-haspopup', 'menu');
-      this.sortBtn.addEventListener('click', (e) => { e.stopPropagation(); this.toggleMenu(); });
-      this.sortMenu = el('div', 'xg-menu');
-      this.sortMenu.setAttribute('role', 'menu');
-      this.sortMenu.hidden = true;
-      this.sortMenu.addEventListener('click', (e) => e.stopPropagation());
-      this.sortMenu.append(el('div', 'xg-menu-title', T.sortBy));
-      for (const [key, label, icon] of [['popular', T.popular, ICONS.heart], ['recent', T.recent, ICONS.clock]]) {
-        const item = el('button', 'xg-menu-item', `${icon}<span>${label}</span><span class="xg-check">${ICONS.check}</span>`);
-        item.setAttribute('role', 'menuitemradio');
-        item.dataset.sort = key;
-        item.addEventListener('click', () => { this.toggleMenu(false); this.setSort(key); });
-        this.sortMenu.append(item);
-      }
-      sortWrap.append(this.sortBtn, this.sortMenu);
-      this.renderSortButton();
+      this.choiceMenus = {};
+      const choice = (key, label, options, select) => {
+        const control = new ChoiceMenu(label, options, select, () => this.closeMenus(key));
+        control.button.classList.toggle('xg-compact-choice', ['multi', 'replies'].includes(key));
+        this.choiceMenus[key] = control;
+        this[`${key}Btn`] = control.button; this[`${key}Menu`] = control.menu;
+        return control.root;
+      };
+      const sourceWrap = choice('source', T.source,
+        [['auto', T.sourceAuto, ICONS.copies], ['media', T.sourceMedia, ICONS.grid], ['originals', T.sourcePosts, ICONS.rows], ['feed', T.sourceFeed, ICONS.repost]],
+        value => this.setSource(value));
+      const sortWrap = choice('sort', T.sortBy,
+        [['popular', T.popular, ICONS.heart], ['recent', T.recent, ICONS.clock]], value => this.setSort(value));
+      const multiWrap = choice('multi', T.multiMedia,
+        [['all', T.multiAll, ICONS.copies], ['vertical', T.multiVertical, ICONS.copies], ['collapse', T.multiCollapse, ICONS.copies]],
+        value => this.setMultiMedia(value));
+      const repliesWrap = choice('replies', T.replies,
+        [['all', T.repliesAll, ICONS.reply], ['threads', T.repliesThreads, ICONS.reply], ['none', T.repliesNone, ICONS.reply]],
+        value => this.setReplies(value));
+      this.renderSourceButton(); this.renderSortButton(); this.renderMultiButton(); this.renderRepliesButton();
 
       // Columns
       const cols = el('div', 'xg-cols', ICONS.columns);
@@ -4492,7 +4887,7 @@ html.xg-lock { overflow: hidden !important; }
       const minus = el('button', 'xg-round', ICONS.minus); minus.title = T.fewer; minus.setAttribute('aria-label', T.fewer);
       const plus = el('button', 'xg-round', ICONS.plus); plus.title = T.more; plus.setAttribute('aria-label', T.more);
       this.colsInput = el('input');
-      this.colsInput.type = 'number'; this.colsInput.min = '1'; this.colsInput.step = '1'; this.colsInput.value = settings.columns;
+      this.colsInput.type = 'number'; this.colsInput.min = '1'; this.colsInput.max = '200'; this.colsInput.step = '1'; this.colsInput.value = settings.columns;
       this.colsInput.setAttribute('aria-label', T.columns);
       minus.addEventListener('click', () => this.setColumns(settings.columns - 1));
       plus.addEventListener('click', () => this.setColumns(settings.columns + 1));
@@ -4547,7 +4942,6 @@ html.xg-lock { overflow: hidden !important; }
       this.groupBtn.title = T.groupByMonth;
       this.groupBtn.addEventListener('click', () => { settings.groupByMonth = !settings.groupByMonth; saveSettings(); this.renderGroupButton(); this.layout(); });
       this.renderGroupButton();
-      this.groupBtn.disabled = this.isArtistFeed;
 
       // Duplicates toggle
       this.dupBtn = el('button', 'xg-pill', `${ICONS.copies}<span class="xg-label">${T.hideDups}</span><span class="xg-badge">0</span>`);
@@ -4588,9 +4982,22 @@ html.xg-lock { overflow: hidden !important; }
       this.status = el('div', 'xg-status');
 
       root.append(header, this.grid, this.status);
-      root.addEventListener('click', event => this.onCommentLink(event));
-      root.addEventListener('auxclick', event => this.onCommentLink(event));
-      root.addEventListener('click', () => { this.toggleMenu(false); this.toggleSourceMenu(false); this.toggleMultiMenu(false); this.toggleRepliesMenu(false); this.toggleVolumeMenu(false); });
+      root.addEventListener('click', event => translatePostAction(event));
+      root.addEventListener('xg-translation-change', event => {
+        if (!this.isOpen) return;
+        let changed = false;
+        for (const item of this.items) if (item.media.kind === 'text' && event.detail.cards.has(item.el)) {
+          item.postHTML = item.el.querySelector('.xg-text-content').innerHTML;
+          item.textMeasureWidth = null;
+          changed = true;
+        }
+        if (changed) this.scheduleLayout();
+        if (this.expandedCaption && event.detail.cards.has(this.expandedCaption.el)) this.expandCardCaption(this.expandedCaption, true);
+      });
+      const postAction = event => { openPostAction(event); this.onCommentLink(event); };
+      root.addEventListener('click', postAction);
+      root.addEventListener('auxclick', postAction);
+      root.addEventListener('click', () => this.closeMenus());
       document.body.append(root);
       this.root = root;
       root.addEventListener('scroll', () => this.scheduleReadingSave(), { passive: true });
@@ -4710,22 +5117,34 @@ html.xg-lock { overflow: hidden !important; }
     renderHeading() {
       if (!this.heading) return;
       const u = this.user;
-      const shown = this.items.filter((it) => !this.isHidden(it)).length;
       if (this.isHome) {
-        this.heading.innerHTML = `<div class="xg-heading-text"><div class="xg-name">${T.home} · ${this.homeFeed === 'following' ? T.following : T.forYou}</div><div class="xg-sub" title="${escapeHtml(T.homeHint)}">${shown} ${T.items} · ${this.postIds.size} ${T.posts}</div></div>`;
-        return;
+        this.heading.innerHTML = `<div class="xg-heading-text"><div class="xg-name">${T.home} · ${this.homeFeed === 'following' ? T.following : T.forYou}</div><div class="xg-sub" title="${escapeHtml(T.homeHint)}"><span class="xg-position"></span></div></div>`;
+      } else {
+        this.heading.innerHTML = `${u?.avatar ? `<img class="xg-avatar" src="${escapeHtml(u.avatar)}" alt="">` : '<span class="xg-avatar"></span>'}
+          <div class="xg-heading-text"><div class="xg-name" title="@${escapeHtml(u?.screenName || this.screenName)}">${escapeHtml(u?.name || this.screenName)} <span class="xg-heading-handle">@${escapeHtml(u?.screenName || this.screenName)}</span></div><div class="xg-sub" title="${escapeHtml(T.noReposts)}"><span class="xg-position"></span></div></div>`;
       }
-      const sub = u ? `@${escapeHtml(u.screenName)} · ${shown} ${T.photos} · ${this.postIds.size} ${T.posts}` : `@${escapeHtml(this.screenName)}`;
-      this.heading.innerHTML = `${u?.avatar ? `<img class="xg-avatar" src="${escapeHtml(u.avatar)}" alt="">` : '<span class="xg-avatar"></span>'}
-        <div class="xg-heading-text"><div class="xg-name">${escapeHtml(u?.name || this.screenName)}</div><div class="xg-sub" title="${escapeHtml(T.noReposts)}">${sub}</div></div>`;
+      this.selectionCount = this.heading.querySelector('.xg-position');
+      this.renderSelectionCounts();
+    }
+
+    renderSelectionCounts() {
+      if (!this.selectionCount && !this.groupHeaders?.size) return;
+      this.indexNavigation();
+      const item = this.lightboxIndex >= 0 ? this.navigationOrder[this.lightboxIndex] : this.selectedGridItem();
+      const index = this.visibleIndex.get(item);
+      const postIndex = index === undefined ? undefined : this.postPositions.get(item.tweet.id);
+      if (this.selectionCount) {
+        this.selectionCount.textContent = `${positionCount(index, this.navigationOrder.length)} ${this.isFeed ? T.items : T.photos} · ${positionCount(postIndex, this.postPositions.size)} ${T.posts}`;
+        this.selectionCount.title = T.selectedPosition;
+      }
+      for (const header of this.groupHeaders?.values() || []) if (header.counterNode) {
+        header.counterNode.textContent = `${positionCount(header.counterPositions.get(item), header.counterPositions.size)} ${T.photos}`;
+        header.counterNode.title = T.selectedPosition;
+      }
     }
 
     renderMultiButton() {
-      const label = settings.multiMedia === 'vertical' ? T.multiVertical : settings.multiMedia === 'collapse' ? T.multiCollapse : T.multiAll;
-      this.multiBtn.innerHTML = `${ICONS.copies}<span class="xg-label">${label}</span>${ICONS.chevron}`;
-      this.multiBtn.title = `${T.multiMedia}: ${label}`;
-      this.multiBtn.setAttribute('aria-label', this.multiBtn.title);
-      for (const item of this.multiMenu.querySelectorAll('.xg-menu-item')) item.setAttribute('aria-checked', String(item.dataset.multi === settings.multiMedia));
+      this.choiceMenus.multi.setValue(settings.multiMedia);
     }
 
     setMultiMedia(mode) {
@@ -4746,12 +5165,9 @@ html.xg-lock { overflow: hidden !important; }
     renderRepliesButton() {
       const mode = settings.replies || 'all';
       const label = mode === 'threads' ? T.repliesThreads : mode === 'none' ? T.repliesNone : T.repliesAll;
-      this.repliesBtn.innerHTML = `${ICONS.reply}<span class="xg-label">${label}</span>${ICONS.chevron}`;
       const hidden = mode === 'all' ? 0 : this.items.filter((it) => this.isHiddenReply(it.tweet)).length;
-      this.repliesBtn.title = mode === 'all' ? `${T.replies}: ${label}` : `${T.replies}: ${label} · ${hidden} ${T.hidden}`;
-      this.repliesBtn.setAttribute('aria-label', this.repliesBtn.title);
+      this.choiceMenus.replies.setValue(mode, { title: `${T.replies}: ${label}${mode === 'all' ? '' : ` · ${hidden} ${T.hidden}`}` });
       this.repliesBtn.classList.toggle('xg-active', mode !== 'all');
-      for (const item of this.repliesMenu.querySelectorAll('.xg-menu-item')) item.setAttribute('aria-checked', String(item.dataset.replies === mode));
     }
 
     setReplies(mode) {
@@ -4770,21 +5186,14 @@ html.xg-lock { overflow: hidden !important; }
     }
 
     renderSourceButton() {
-      const [label, icon] = settings.source === 'media' ? [T.sourceMedia, ICONS.grid]
-        : settings.source === 'originals' ? [T.sourcePosts, ICONS.rows]
-        : settings.source === 'feed' ? [T.sourceFeed, ICONS.repost] : [T.sourceAuto, ICONS.copies];
-      this.sourceBtn.innerHTML = `${icon}<span>${label}</span>${ICONS.chevron}`;
-      this.sourceBtn.title = `${T.source}: ${label}`;
-      this.sourceBtn.setAttribute('aria-label', this.sourceBtn.title);
-      for (const item of this.sourceMenu.querySelectorAll('.xg-menu-item')) item.setAttribute('aria-checked', String(item.dataset.source === settings.source));
+      this.choiceMenus.source.setValue(settings.source);
     }
 
     renderSortButton() {
-      this.sortBtn.disabled = ['media', 'feed'].includes(settings.source);
-      this.sortBtn.title = settings.source === 'feed' ? T.feedOrder : settings.source === 'media' ? T.mediaRecentOnly : T.sortBy;
-      const popular = settings.sort !== 'recent';
-      this.sortBtn.innerHTML = `${popular ? ICONS.heart : ICONS.clock}<span>${popular ? T.popular : T.recent}</span>${ICONS.chevron}`;
-      for (const item of this.sortMenu.querySelectorAll('.xg-menu-item')) item.setAttribute('aria-checked', String(item.dataset.sort === (popular ? 'popular' : 'recent')));
+      this.sortBtn.disabled = this.isFeed || settings.source === 'media';
+      this.choiceMenus.sort.setValue(settings.sort, this.isFeed
+        ? { label: T.sourceFeed, title: T.feedOrder, icon: ICONS.repost }
+        : { title: settings.source === 'media' ? T.mediaRecentOnly : undefined });
     }
 
     renderLayoutButtons() {
@@ -4792,8 +5201,11 @@ html.xg-lock { overflow: hidden !important; }
     }
 
     renderGroupButton() {
-      this.groupBtn.classList.toggle('xg-active', Boolean(settings.groupByMonth));
-      this.groupBtn.setAttribute('aria-pressed', String(Boolean(settings.groupByMonth)));
+      const on = !this.isFeed && Boolean(settings.groupByMonth);
+      this.groupBtn.disabled = this.isFeed;
+      this.groupBtn.title = this.isFeed ? T.feedOrder : T.groupByMonth;
+      this.groupBtn.classList.toggle('xg-active', on);
+      this.groupBtn.setAttribute('aria-pressed', String(on));
     }
 
     renderVideoButton() {
@@ -4843,7 +5255,7 @@ html.xg-lock { overflow: hidden !important; }
 
     toggleVolumeMenu(force) {
       const show = force ?? this.volumeMenu.hidden;
-      if (show) { this.toggleMenu(false); this.toggleSourceMenu(false); this.toggleMultiMenu(false); this.toggleRepliesMenu(false); }
+      if (show) this.closeMenus('volume');
       this.volumeMenu.hidden = !show;
       this.soundBtn.setAttribute('aria-expanded', String(show));
       if (show) this.volumeSlider.focus({ preventScroll: true });
@@ -4862,6 +5274,17 @@ html.xg-lock { overflow: hidden !important; }
       const video = this.lb?.querySelector('.xg-lb-video');
       const item = this.lightboxIndex >= 0 ? this.visibleItems()[this.lightboxIndex] : null;
       if (video && item) this.applyVolume(video, item.media);
+      const commentMedia = this.comments?.media;
+      if (commentMedia) this.applyVolume(commentMedia.video, commentMedia.tweet.media[commentMedia.index]);
+    }
+
+    syncPlayerVolume(player, media) {
+      if (!media || media.kind === 'gif' || !player.getAttribute('src')) return;
+      const on = !player.muted && player.volume > 0;
+      if (on === this.soundOn() && (!on || Math.abs(player.volume - settings.volume) < 0.005)) return;
+      settings.sound = on;
+      if (on) settings.volume = player.volume;
+      saveSettings(); this.renderSoundButton(); this.applySound();
     }
 
     setLayout(key) {
@@ -4879,32 +5302,9 @@ html.xg-lock { overflow: hidden !important; }
       this.dupBtn.title = `${T.hideDups} · ${hiddenCount} ${T.hidden}`;
     }
 
-    toggleMenu(force) {
-      const show = force ?? this.sortMenu.hidden;
-      if (show) { this.toggleSourceMenu(false); this.toggleMultiMenu(false); this.toggleRepliesMenu(false); this.toggleVolumeMenu(false); }
-      this.sortMenu.hidden = !show;
-      this.sortBtn.setAttribute('aria-expanded', String(show));
-    }
-
-    toggleSourceMenu(force) {
-      const show = force ?? this.sourceMenu.hidden;
-      if (show) { this.toggleMenu(false); this.toggleMultiMenu(false); this.toggleRepliesMenu(false); this.toggleVolumeMenu(false); }
-      this.sourceMenu.hidden = !show;
-      this.sourceBtn.setAttribute('aria-expanded', String(show));
-    }
-
-    toggleMultiMenu(force) {
-      const show = force ?? this.multiMenu.hidden;
-      if (show) { this.toggleMenu(false); this.toggleSourceMenu(false); this.toggleRepliesMenu(false); this.toggleVolumeMenu(false); }
-      this.multiMenu.hidden = !show;
-      this.multiBtn.setAttribute('aria-expanded', String(show));
-    }
-
-    toggleRepliesMenu(force) {
-      const show = force ?? this.repliesMenu.hidden;
-      if (show) { this.toggleMenu(false); this.toggleSourceMenu(false); this.toggleMultiMenu(false); this.toggleVolumeMenu(false); }
-      this.repliesMenu.hidden = !show;
-      this.repliesBtn.setAttribute('aria-expanded', String(show));
+    closeMenus(except = null) {
+      for (const [key, menu] of Object.entries(this.choiceMenus || {})) if (key !== except) menu.toggle(false);
+      if (except !== 'volume' && this.volumeMenu) this.toggleVolumeMenu(false);
     }
 
     setStatus(state, payload) {
@@ -5008,11 +5408,10 @@ html.xg-lock { overflow: hidden !important; }
       this.saveReadingProgress();
       settings.source = source;
       if (['media', 'feed'].includes(source)) settings.sort = 'recent';
-      if (this.groupBtn) this.groupBtn.disabled = this.isArtistFeed;
+      if (this.groupBtn) this.renderGroupButton();
       saveSettings();
       this.renderSourceButton();
-      this.toggleSourceMenu(false);
-      this.toggleMenu(false);
+      this.closeMenus();
       this.renderSortButton();
       this.restartTimeline();
     }
@@ -5115,9 +5514,9 @@ html.xg-lock { overflow: hidden !important; }
           return this.loadMore();
         }
         this.source = source;
-        const page = this.isHome ? null : { number: (this.lastPage?.number || 0) + 1, inputCursor: inputCursor || null,
+        const page = { number: (this.lastPage?.number || 0) + 1, inputCursor: inputCursor || null,
           nextCursor: cursor || null, sort, source, sourceChoice,
-          tweets: this.isArtistFeed ? tweets : tweets.filter((tweet) => !tweet.isRetweet && (!tweet.userId || tweet.userId === this.user.id) && tweet.media?.length) };
+          tweets: this.isFeed ? tweets : tweets.filter((tweet) => !tweet.isRetweet && (!tweet.userId || tweet.userId === this.user.id) && tweet.media?.length) };
         this.lastPage = page;
         const visibleBefore = this.isFeed ? this.visibleItems().length : 0;
         const repeatedPosts = tweets.filter(tweet => this.postIds.has(tweet.id)).length;
@@ -5241,12 +5640,19 @@ html.xg-lock { overflow: hidden !important; }
       });
       card.append(link);
       if (!textOnly) {
-        const caption = el('div', 'xg-card-text');
+        const caption = el('div', 'xg-card-text xg-translation');
+        const translation = tweet.text ? PostTranslations.get(tweet) : null;
+        if (translation) caption.dataset.translationKey = translation.key;
+        const captionText = translation?.show ? translation.translated : tweet.text || '';
         const preview = el('span', 'xg-card-text-line');
-        preview.textContent = String(tweet.text || '').split(/\r?\n/).find(line => line.trim()) || '';
+        preview.textContent = captionText.split(/\r?\n/).find(line => line.trim()) || '';
         const panel = el('div', 'xg-card-text-panel'), copy = el('span', 'xg-card-text-copy');
-        copy.textContent = String(tweet.text || '').trim(); panel.append(copy); panel.setAttribute('aria-hidden', 'true');
+        copy.textContent = captionText.trim(); panel.append(copy); panel.setAttribute('aria-hidden', 'true');
         caption.tabIndex = 0; caption.dir = 'auto'; caption.append(preview, panel); card.append(caption);
+        if (translation) {
+          const actions = el('div', null, translationActions(translation));
+          caption.append(actions.firstElementChild);
+        }
         Object.assign(item, { caption, captionPreview: preview, captionPanel: panel, captionCopy: copy });
         caption.addEventListener('pointerenter', () => { item.captionHovered = true; this.expandCardCaption(item, true); });
         caption.addEventListener('pointerleave', () => {
@@ -5287,7 +5693,7 @@ html.xg-lock { overflow: hidden !important; }
       meta.innerHTML = `${tweet.repostedBy ? `<span class="xg-repost-indicator" role="img" aria-label="${escapeHtml(T.reposted)}" title="${escapeHtml(T.reposted + (tweet.repostedBy.screenName ? ` · @${tweet.repostedBy.screenName}` : ''))}">${ICONS.repost}</span>` : ''}${commentCountMarkup(tweet)}
         <span class="xg-date" title="${escapeHtml(`${tweet.screenName ? `@${tweet.screenName} · ` : ''}${validDate ? date.toLocaleString(dateLocale) : ''}`)}">${this.isFeed && tweet.screenName ? escapeHtml(`@${tweet.screenName}`) : validDate ? formatDate(date) : ''}</span><span class="xg-spacer"></span>
         ${textOnly ? '' : `<button class="xg-icon-btn xg-search" title="${T.searchHint}" aria-label="${T.search}">${ICONS.search}</button><button class="xg-icon-btn xg-dl" title="${T.download}" aria-label="${T.download}">${ICONS.download}</button>`}
-        <a class="xg-icon-btn xg-open" href="${escapeHtml(tweet.url)}" target="_blank" rel="noopener" title="${T.open}" aria-label="${T.open}">${ICONS.external}</a>`;
+        <a class="xg-icon-btn xg-open" href="${escapeHtml(tweet.url)}" target="_blank" rel="noopener" title="${T.openPostHint}" aria-label="${T.open}">${ICONS.external}</a>`;
       meta.prepend(createLikeButton(tweet));
       if (!textOnly) {
         meta.querySelector('.xg-search').addEventListener('click', () => openInBackground(searchUrl(media)));
@@ -5300,6 +5706,7 @@ html.xg-lock { overflow: hidden !important; }
         button.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); this.stepCard(item, delta, name); });
         card.append(button); item.nav.push(button);
       }
+      item.pageLabel = el('span', 'xg-page-start'); item.pageLabel.hidden = true; card.append(item.pageLabel);
       item.el = card; item.img = img;
       if (textOnly) {
         item.quotePreviews = this.bindQuoteMedia(card, tweet, item);
@@ -5339,7 +5746,7 @@ html.xg-lock { overflow: hidden !important; }
       expanded = Boolean(expanded && settings.showText && item.layoutRect && !item.el.hidden);
       if (expanded && this.expandedCaption && this.expandedCaption !== item) this.expandCardCaption(this.expandedCaption, false);
       // Measure only this caption on hover/focus. The card's layout rectangle never changes.
-      const height = expanded ? Math.max(24, Math.min(item.captionCopy.scrollHeight + 6, Math.floor(item.layoutRect.height / 2))) : 24;
+      const height = expanded ? Math.max(48, Math.min(item.captionCopy.scrollHeight + 32, Math.floor(item.layoutRect.height / 2))) : 24;
       item.caption.style.setProperty('--xg-caption-height', `${height}px`);
       item.caption.classList.toggle('xg-caption-expanded', expanded);
       item.captionPreview.setAttribute('aria-hidden', String(expanded));
@@ -5375,7 +5782,11 @@ html.xg-lock { overflow: hidden !important; }
       if (!pending.length) return;
       const host = el('div', 'xg-post-measure');
       host.style.width = `${width}px`;
-      for (const item of pending) host.append(el('div', 'xg-text-content', item.postHTML));
+      for (const item of pending) {
+        const content = el('div', 'xg-text-content', item.postHTML);
+        if (item.pageStart) content.style.paddingTop = '36px';
+        host.append(content);
+      }
       this.root.append(host);
       const nodes = [...host.children];
       const heights = nodes.map(node => Math.ceil(node.scrollHeight));
@@ -5626,8 +6037,9 @@ html.xg-lock { overflow: hidden !important; }
         }
         cards.push(active);
       }
-      this.measureTextCards(cards, colW);
       const groups = !this.isFeed && settings.groupByMonth ? this.groupByMonth(cards) : [{ key: null, items: cards }];
+      this.renderPageStarts(groups.flatMap(group => group.items));
+      this.measureTextCards(cards, colW);
       const usedHeaders = new Set();
       const ctx = { n, colW, metaH };
       let y = 0;
@@ -5648,6 +6060,7 @@ html.xg-lock { overflow: hidden !important; }
       this.renderPostOutlines(cards);
       this.indexNavigation();
       this.measureNavigationViewport();
+      this.renderSelectionCounts();
       if (this.expandedCaption) this.expandCardCaption(this.expandedCaption, true);
       this.scheduleReadingSave({ touch: false });
     }
@@ -5757,6 +6170,28 @@ html.xg-lock { overflow: hidden !important; }
       return [...buckets.values()].sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0));
     }
 
+    renderPageStarts(cards) {
+      const marked = new Set(), pages = new Set();
+      for (const card of cards) {
+        const number = card.page?.number;
+        if (!number || pages.has(number)) continue;
+        pages.add(number);
+        for (const item of card.stack || [card]) marked.add(item);
+      }
+      for (const item of this.items) {
+        const show = marked.has(item);
+        if (item.pageStart !== show) {
+          item.pageStart = show;
+          if (item.media.kind === 'text') item.textMeasureWidth = null;
+          item.el?.classList.toggle('xg-starts-page', show);
+        }
+        if (item.pageLabel) {
+          item.pageLabel.hidden = !show;
+          if (show) item.pageLabel.textContent = `${T.page} ${item.page.number}`;
+        }
+      }
+    }
+
     groupHeader(group) {
       let header = this.groupHeaders.get(group.key);
       if (!header) {
@@ -5764,7 +6199,8 @@ html.xg-lock { overflow: hidden !important; }
         this.groupHeaders.set(group.key, header);
         this.grid.append(header);
       }
-      header.querySelector('.xg-group-count').textContent = `${group.items.reduce((n, it) => n + it.stack.length, 0)} ${T.photos}`;
+      header.counterNode = header.querySelector('.xg-group-count');
+      header.counterPositions = new Map(group.items.flatMap(item => item.stack).map((item, index) => [item, index]));
       return header;
     }
 
@@ -5834,27 +6270,7 @@ html.xg-lock { overflow: hidden !important; }
         lb.setAttribute('role', 'dialog');
         lb.setAttribute('aria-label', T.tab);
         lb.tabIndex = -1;
-        lb.innerHTML = `
-          <div class="xg-lb-top">
-            <button class="xg-round xg-lb-close" title="${T.close}" aria-label="${T.close}">${ICONS.close}</button>
-            <span class="xg-lb-counter"></span>
-            <span class="xg-lb-group-counter" hidden></span>
-            <button class="xg-round xg-lb-shortcuts" title="${T.shortcuts} (?)" aria-label="${T.shortcuts}" aria-haspopup="dialog">?</button>
-            <div class="xg-zoom-controls" title="${T.zoomHint}">
-              <button class="xg-round xg-zoom-out" title="${T.zoomOut}" aria-label="${T.zoomOut}">${ICONS.minus}</button>
-              <button class="xg-zoom-fit" title="${T.zoomFit}" aria-label="${T.zoomFit}">100%</button>
-              <button class="xg-round xg-zoom-in" title="${T.zoomIn}" aria-label="${T.zoomIn}">${ICONS.plus}</button>
-            </div>
-          </div>
-          <div class="xg-lb-stage">
-            <button class="xg-lb-nav xg-lb-prev" title="${T.prev} (← / K)" aria-label="${T.prev}" aria-keyshortcuts="ArrowLeft K">${ICONS.chevronLeft}</button>
-            <div class="xg-lb-viewport">
-              <img class="xg-lb-img" alt="">
-              <video class="xg-lb-video" playsinline preload="metadata" hidden></video>
-            </div>
-            <div class="xg-lb-loader xg-spinner" role="status" aria-label="${T.loading}" hidden></div>
-            <button class="xg-lb-nav xg-lb-next" title="${T.next} (→ / J)" aria-label="${T.next}" aria-keyshortcuts="ArrowRight J">${ICONS.chevronRight}</button>
-          </div>
+        lb.innerHTML = mediaFrameMarkup() + `
           <aside class="xg-lb-drawer">
             <div class="xg-lb-quick-like" hidden></div>
             <button class="xg-lb-drawer-toggle" type="button" aria-controls="xg-tweet-content" aria-keyshortcuts="I"></button>
@@ -5865,10 +6281,9 @@ html.xg-lock { overflow: hidden !important; }
               <button class="xg-pill xg-lb-search" title="${T.searchHint}">${ICONS.search}<span>${T.search}</span></button>
               <button class="xg-pill xg-lb-dl" title="${T.download} (D)" aria-keyshortcuts="D">${ICONS.download}<span>${T.download}</span></button>
               <button class="xg-pill xg-lb-copy" title="${T.copyFull} (Ctrl/Cmd+C)" aria-keyshortcuts="Control+C Meta+C">${ICONS.copies}<span aria-live="polite">${T.copy}</span></button>
-              <a class="xg-pill xg-lb-open" target="_blank" rel="noopener" title="${T.open} (O)" aria-keyshortcuts="O">${ICONS.external}<span>${T.open}</span></a>
+              <a class="xg-pill xg-lb-open" target="_blank" rel="noopener" title="${T.openPostHint}" aria-keyshortcuts="O P">${ICONS.external}<span>${T.open}</span></a>
             </div>
-          </div></aside>
-          <div class="xg-lb-progress" role="progressbar" aria-label="${T.videoProgress}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><div class="xg-lb-progress-fill"></div></div>`;
+          </div></aside>`;
         lb.querySelector('.xg-lb-drawer-toggle').addEventListener('click', (event) => { event.stopPropagation(); this.togglePostDrawer(); });
         lb.querySelector('.xg-lb-text').addEventListener('click', togglePostExpansion);
         lb.querySelector('.xg-lb-close').addEventListener('click', () => this.closeLightbox());
@@ -5904,17 +6319,7 @@ html.xg-lock { overflow: hidden !important; }
         });
         lbVideo.addEventListener('waiting', () => { if (lbVideo.src) this.setLightboxLoading(true); });
         // Mute / volume changes made in the native player keep the header sound control in sync.
-        lb.querySelector('.xg-lb-video').addEventListener('volumechange', (e) => {
-          const player = e.currentTarget;
-          const it = this.lightboxIndex >= 0 ? this.visibleItems()[this.lightboxIndex] : null;
-          if (!it || it.media.kind === 'gif' || !player.src) return;
-          const on = !player.muted && player.volume > 0;
-          if (on === this.soundOn() && (!on || Math.abs(player.volume - settings.volume) < 0.005)) return;
-          settings.sound = on;
-          if (on) settings.volume = player.volume;
-          saveSettings();
-          this.renderSoundButton();
-        });
+        lbVideo.addEventListener('volumechange', () => this.syncPlayerVolume(lbVideo, this.lightboxItem()?.media));
         // Wheel zoom stays under the cursor; Shift+wheel retains the previous navigation shortcut.
         lb.addEventListener('wheel', (e) => {
           if (e.shiftKey) { e.preventDefault(); this.onLightboxWheel(e); }
@@ -5966,21 +6371,7 @@ html.xg-lock { overflow: hidden !important; }
     }
 
     onLightboxWheel(e) {
-      const now = performance.now();
-      const raw = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-      const scale = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1;  // lines / pages → px
-      const delta = raw * scale;
-      if (!delta) return;
-      // A mouse-wheel notch arrives as one big delta and flips at once; touchpads send many small
-      // deltas that accumulate, followed by inertia that is swallowed for WHEEL_COOLDOWN.
-      const notch = Math.abs(delta) >= WHEEL_STEP;
-      if (now - this.wheelAt < (notch ? 40 : WHEEL_COOLDOWN)) return;
-      if (Math.sign(delta) !== Math.sign(this.wheelAcc)) this.wheelAcc = 0;   // direction change resets
-      this.wheelAcc += delta;
-      if (Math.abs(this.wheelAcc) < WHEEL_STEP) return;
-      this.stepLightbox(this.wheelAcc > 0 ? 1 : -1);
-      this.wheelAcc = 0;
-      this.wheelAt = now;
+      navigateMediaWheel(this, e, delta => this.stepLightbox(delta));
     }
 
     async copyPostUrl(item) {
@@ -6021,7 +6412,9 @@ html.xg-lock { overflow: hidden !important; }
         button?.classList.remove('xg-busy');
       }
       showLikeNotice(result, { success: result === T.copied });
-      if (label && this.lightboxItem() === item) {
+      const commentMedia = this.comments?.media;
+      const currentMedia = commentMedia ? commentMedia.tweet.media[commentMedia.index] : this.lightboxItem()?.media;
+      if (label && currentMedia === item.media) {
         label.textContent = result;
         this.copyFeedbackTimer = setTimeout(() => { label.textContent = T.copy; }, 2500);
       }
@@ -6088,7 +6481,8 @@ html.xg-lock { overflow: hidden !important; }
         img.alt = tweet.text.slice(0, 200);
       }
       this.renderVideoProgress();
-      lb.querySelector('.xg-lb-counter').textContent = `${this.lightboxIndex + 1} / ${list.length}`;
+      lb.querySelector('.xg-lb-counter').textContent = positionCount(this.lightboxIndex, list.length);
+      this.renderSelectionCounts();
       const groupCounter = lb.querySelector('.xg-lb-group-counter');
       const groupSize = tweet.media?.length || 0;
       const groupIndex = tweet.media?.findIndex(attachment => attachment === media || attachment.key === media.key) ?? -1;
@@ -6195,15 +6589,7 @@ html.xg-lock { overflow: hidden !important; }
     }
 
     renderVideoProgress() {
-      const bar = this.lb?.querySelector('.xg-lb-progress');
-      const video = this.lb?.querySelector('.xg-lb-video');
-      if (!bar || !video) return;
-      const visible = this.lightboxIndex >= 0 && !video.hidden && video.readyState >= 1
-        && Number.isFinite(video.duration) && video.duration > 0 && Number.isFinite(video.currentTime);
-      const progress = visible ? clamp(video.currentTime / video.duration, 0, 1) : 0;
-      bar.hidden = !visible;
-      bar.querySelector('.xg-lb-progress-fill').style.transform = `scaleX(${progress})`;
-      bar.setAttribute('aria-valuenow', String(Math.round(progress * 100)));
+      renderMediaProgress(this.lb, this.lightboxIndex >= 0);
     }
 
     stopVideo() {
@@ -6238,7 +6624,7 @@ html.xg-lock { overflow: hidden !important; }
      ═══════════════════════════════════════════════════════════════════════ */
 
   const gallery = new Gallery();
-  ViewerSession.onChange = () => { PostLikes.syncSession(); gallery.checkViewer(); };
+  ViewerSession.onChange = () => { PostLikes.syncSession(); PostTranslations.syncSession(); gallery.checkViewer(); };
 
   function findProfileTablist() {
     const profile = location.pathname.split('/')[1]?.toLowerCase();

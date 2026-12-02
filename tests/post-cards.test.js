@@ -45,6 +45,7 @@ function node(tag = 'div', name = '', html = '') {
       return child === this || this.children.some(n => n.contains?.(child));
     },
     getBoundingClientRect() { return { top: 0, bottom: 200, left: 0, width: 300, height: 200 }; },
+    get firstElementChild() { return this.children[0] || node(); },
     play() {
       this.playCount = (this.playCount || 0) + 1;
       this.playedAt = this.currentTime;
@@ -119,6 +120,7 @@ function harness() {
     opened = [],
     measures = [];
   const doc = {
+    cookie: '', documentElement: { lang: 'en' },
     createDocumentFragment: () => node(),
     createElement: () => node(),
     createElementNS: () => node(),
@@ -129,6 +131,7 @@ function harness() {
     URL,
     URLSearchParams,
     document: doc,
+    navigator: { language: 'en' },
     window: { getSelection: () => '' },
     location: { href: 'https://x.com/home', pathname: '/home' },
     settings,
@@ -181,6 +184,7 @@ function harness() {
         '  /* ═══════════════════════════════════════════════════════════════════════\n     Post likes',
       ) +
       section('  function postOutlineContours(', '  const gallery = new Gallery();') +
+      section('  function positionCount(', '  class CommentsViewer {') +
       '\nObject.assign(globalThis,{Gallery,normalizeTweet,parseHomeTimeline,postMarkup,postBodyMarkup,togglePostExpansion,refreshPostExpansion});',
     ctx,
   );
@@ -480,7 +484,7 @@ test('media cards show first nonempty text line, quote indicator and an index bu
   for (const item of h.g.items) {
     assert.equal(
       item.el.children
-        .find(n => n.className === 'xg-card-text')
+        .find(n => n.classes.has('xg-card-text'))
         .children.find(n => n.className === 'xg-card-text-line').textContent,
       'First line',
     );
@@ -1127,11 +1131,25 @@ test('caption hover grows only the hovered overlay, respects half-card cap, and 
   assert.equal(layouts, 0);
   b.caption.events.pointerenter();
   assert.equal(a.captionPanel.attrs['aria-hidden'], 'true');
-  assert.equal(b.caption.style['--xg-caption-height'], '66px');
+  assert.equal(b.caption.style['--xg-caption-height'], '92px');
   assert.equal(h.g.expandedCaption, b);
   h.g.toggleCardText();
   assert.equal(b.captionPanel.attrs['aria-hidden'], 'true');
   assert.equal(h.g.expandedCaption, null);
+});
+
+test('page markers follow the first visible post of each page and survive collapsed attachment changes', () => {
+  const h = harness();
+  h.g.addTweets([h.ctx.normalizeTweet(raw('a')), h.ctx.normalizeTweet(raw('b'))], { number: 2 });
+  h.g.addTweets([h.ctx.normalizeTweet(raw('c'))], { number: 3 });
+  const [a, b, c] = h.g.items;
+  h.g.renderPageStarts([a, b, c]);
+  assert.equal(a.pageLabel.hidden, false); assert.equal(a.pageLabel.textContent, 'page 2');
+  assert.equal(b.pageLabel.hidden, true); assert.equal(c.pageLabel.textContent, 'page 3');
+  h.g.renderPageStarts([b, c]);
+  assert.equal(a.pageLabel.hidden, true); assert.equal(b.pageLabel.hidden, false);
+  b.stack = [b, a]; h.g.renderPageStarts([b, c]);
+  assert.equal(a.pageLabel.hidden, false); assert.equal(a.pageLabel.textContent, 'page 2');
 });
 
 test('Home feed uses both avatars on reposts and marks the reposting account, with safe links and a missing-avatar fallback', () => {
