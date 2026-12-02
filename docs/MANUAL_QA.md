@@ -26,6 +26,11 @@ Use this checklist after installing an update. It covers the parts that automate
 
 ## View photos, videos and posts
 
+- [ ] Click a different option in each source, sort, attachment-grouping, reply-filter and comment-ranking dropdown. Each selection should apply once and return focus to the trigger. Moving focus between options must keep the menu open until selection; clicking outside should dismiss it. Repeat with Home's dropdowns at a narrow width.
+- [ ] Use the source, sort, attachment grouping, reply and comment-ranking menus with the keyboard. Opening should focus the selected option; arrows and Home/End should move within the menu; Enter should select once; Escape should return focus; Tab should dismiss. Shift+Tab from the first comments control should stay inside its dialog. Repeat at a narrow width, checking menu edges and scrolling.
+- [ ] Switch between profile media, artist Feed and Home. Native-order feeds should keep sorting and month grouping inactive. Return to profile media and confirm the saved grouping preference is restored.
+- [ ] Open a comment attachment at desktop and narrow widths. Its media should fill the viewer width, with close, help, zoom, navigation and actions visible. Check wheel zoom, Shift+wheel navigation, disabled first/last arrows and focus returning to the thumbnail. On videos, check the progress bar and volume synchronization with the gallery; GIFs should stay silent.
+- [ ] Use **Open post** from a grid card, the gallery viewer, a comment and its media viewer. A normal click should open a background tab; Ctrl/Cmd-click or middle-click should switch to the new tab. Each activation should open only one tab. Verify **O** and **P** still work.
 - [ ] Open a photo. Use the wheel or `+` / `-` to zoom, drag to pan, and press **0** to fit it again. Try a pinch gesture if your device supports it.
 - [ ] Move between items quickly with the arrow keys or **Shift+wheel**. The selected item should update immediately, even if the sharper image is still loading. A previous image should never replace the current one.
 - [ ] Preview a video by hovering over it, then by selecting it with the keyboard. Check playback, seeking, sound and volume. Native video controls should still work in the lightbox.
@@ -74,6 +79,17 @@ Saved positions from versions before viewer isolation are intentionally not rest
 - [ ] For artist-feed discovery failures, check the `discovery-controls` and `discovery-action` events. They should show only fixed control/action names, booleans and attempt counts; native menu IDs, labels and links must remain private.
 - [ ] For profile Media or Posts loading, check `profile-request`, `profile-page`, `profile-grid-added` and any `profile-request-error` events. They should distinguish empty pages, repeated/missing cursors and HTTP errors without exporting profile/post IDs, cursor values or error message text.
 - [ ] Check menus, About, link settings and help in both languages. Labels, tooltips and messages should use the selected language; posts and account names should stay as written by their authors. Russian UI instructions should use informal singular address and conversational wording.
+
+## Translation, thread context and positions
+
+- [ ] On a permitted signed-in account, translate a public post in a different language. Check X's display language is used and **Show original** restores the exact original. The endpoint contract is verified from X's client source, but offline tests do not establish account eligibility or live rate limits.
+- [ ] Try media captions, long/clipped feed text, the viewer drawer, quotes, the comments focal preview and replies. Each visible text surface should offer Translate. Duplicate copies of a post should update together, while quotes translate independently. Translation must not reset media playback, zoom or text expansion.
+- [ ] Use **Shift+T** with a selected card, viewer item or comment, including a Russian keyboard layout. Leave focus on one post and hover another: the shortcut must follow selection. A focused quote within that selection remains independent. **T** still toggles captions; typing and repeated keydown events must not trigger extra requests.
+- [ ] Enter two levels of replies. Check the current parent preview, breadcrumb path and depth; use Back, Esc and the original-post breadcrumb. Previously loaded replies, selection and scroll position should return. Sorting and refreshing should stay at the same depth. Select the focal post while another page loads; it must remain selected afterwards.
+- [ ] Check current/total counters after pointer and keyboard selection, filtering, loading more, grouping by month and collapsing attachments. A hidden or absent selection should show an em dash. Verify counters and comment headings remain readable at 320–390 px in English and Russian.
+- [ ] Check **Page N** on the first visible post of every loaded page in profiles, Home and comments. Hide that post or switch its collapsed attachment: the marker should move to the first visible representative. Restore an artist checkpoint and confirm its original page number remains.
+- [ ] On photos, videos and GIFs with multiple attachments, the group indicator should keep its usual top position when a page marker is present. The page label should appear below that row without overlapping the group controls, including narrow cards.
+- [ ] Fail a translation while offline, then retry online. Close Gallery or switch accounts while a request is pending: stale translated text must not appear in the next session. Translate a comment with many feed text cards loaded; unrelated cards should not be remeasured.
 
 ## Optional failure checks
 

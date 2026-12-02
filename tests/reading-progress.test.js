@@ -89,6 +89,7 @@ function harness(pages = [], db = new Map(), userId = 'artist', viewerId = '100'
     removeEventListener() {},
   };
   const ctx = vm.createContext({
+    PostTranslations: { cancel() {} },
     settings,
     storage,
     Date: ClockDate,

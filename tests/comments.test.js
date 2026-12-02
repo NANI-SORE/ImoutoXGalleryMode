@@ -31,7 +31,7 @@ function harness() {
 
 function viewerHarness() {
   const h = harness();
-  vm.runInContext(section('  class CommentsViewer {', '  /* ═══════════════════════════════════════════════════════════════════════\n     Styles') + '\nglobalThis.CommentsViewer = CommentsViewer;', h.ctx);
+  vm.runInContext(section('  function positionCount(', '  /* ═══════════════════════════════════════════════════════════════════════\n     Styles') + '\nglobalThis.CommentsViewer = CommentsViewer;', h.ctx);
   const owner = { isOpen: true, viewerSession: h.session, checkViewer: () => true };
   const viewer = new h.ctx.CommentsViewer(owner, { id: 'root', media: [] });
   viewer.isOpen = true;
@@ -313,4 +313,83 @@ test('conversation transport merges Relay providers and aborts an in-flight fetc
   await assert.rejects(pending, { name: 'AbortError' });
   await assert.rejects(h.ctx.gql('TweetDetail', {}, null, null, { xweb: true, signal: controller.signal }), { name: 'AbortError' });
   assert.equal(calls.length, 1);
+});
+
+test('conversation breadcrumbs jump to saved ancestors; navigating the current focal post does not duplicate history', async () => {
+  const { viewer, ctx } = viewerHarness();
+  ctx.fetchConversationPage = async () => parsedPage([]);
+  viewer.state.posts = [{ id: 'a', media: [] }]; viewer.state.selected = 0;
+  viewer.list = { scrollTop: 140 };
+  const original = viewer.state;
+  viewer.navigate({ id: 'a', media: [] });
+  await new Promise(resolve => setImmediate(resolve));
+  viewer.navigate({ id: 'a', media: [] });
+  assert.equal(viewer.history.length, 1);
+  viewer.navigate({ id: 'b', media: [] });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(viewer.history.length, 2);
+  ctx.fetchConversationPage = () => { throw Error('Breadcrumb must restore loaded state'); };
+  viewer.backTo(0);
+  assert.equal(viewer.state, original);
+  assert.equal(viewer.state.selected, 0); assert.equal(viewer.state.scrollTop, 140);
+  assert.equal(viewer.history.length, 0);
+});
+
+test('comment counters track selected position, including selecting the focal post and empty results', () => {
+  const { viewer } = viewerHarness();
+  viewer.heading = {};
+  viewer.state.posts = [{ id: 'a' }, { id: 'b' }];
+  viewer.select(1);
+  assert.equal(viewer.heading.textContent, 'comments · 2 / 2');
+  viewer.select(-1);
+  assert.equal(viewer.heading.textContent, 'comments · — / 2');
+  viewer.state.posts = []; viewer.select(0);
+  assert.equal(viewer.heading.textContent, 'comments · — / 0');
+});
+
+test('selecting the focal post during initial or subsequent loading survives the response', async () => {
+  for (const loaded of [false, true]) {
+    const { viewer, ctx } = viewerHarness();
+    viewer.state.loaded = loaded; viewer.state.posts = loaded ? [{id:'a'}] : [];
+    viewer.state.selected = loaded ? 0 : -1;
+    let finish;
+    ctx.fetchConversationPage = () => new Promise(resolve => { finish = resolve; });
+    const pending = viewer.load();
+    viewer.select(-1);
+    finish(parsedPage(['b'])); await pending;
+    assert.equal(viewer.state.selected, -1);
+    assert.equal(viewer.selectedTweet().id, 'root');
+  }
+});
+
+test('comment page markers retain main page boundaries when thread continuations insert replies', async () => {
+  const { viewer, ctx } = viewerHarness();
+  const pages = [parsedPage(['a', 'b'], 'next'), parsedPage(['b', 'c']), parsedPage(['nested'])];
+  ctx.fetchConversationPage = async () => pages.shift();
+  await viewer.load();
+  await viewer.load();
+  await viewer.load({cursor:'thread',afterId:'a'});
+  assert.equal(viewer.state.pages, 2);
+  assert.deepEqual(Array.from(viewer.state.posts, post => [post.id, viewer.state.pageById.get(post.id)]),
+    [['a', 1], ['nested', 1], ['b', 1], ['c', 2]]);
+});
+
+test('refreshing or sorting a nested thread keeps its ancestor history and Back restores its parent', async () => {
+  const { viewer, ctx } = viewerHarness();
+  const calls = [];
+  ctx.fetchConversationPage = async (id, _cursor, ranking) => {
+    calls.push([id, ranking]);
+    return parsedPage([]);
+  };
+  const original = viewer.state;
+  viewer.navigate({id:'reply',media:[]});
+  await new Promise(resolve => setImmediate(resolve));
+  viewer.state.rankingMode = 'Likes';
+  viewer.navigate(viewer.state.focal, false);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(viewer.history.length, 1);
+  assert.equal(viewer.state.focal.id, 'reply');
+  assert.deepEqual(calls, [['reply', 'Relevance'], ['reply', 'Likes']]);
+  viewer.back();
+  assert.equal(viewer.state, original);
 });

@@ -4,6 +4,17 @@ The scripts remain the authoritative release history.
 
 ## Main script
 
+### 1.26.0 — 2026-12-03
+- Translate captions, posts, quotes and comments through X; use Shift+T on the selected post.
+- Show nested reply breadcrumbs and pin the current thread's post, with selection and scroll restored on Back.
+- Show selected positions in browsing counters and label the first visible post of each loaded page.
+- Keep group indicators in their usual position and place page labels below them when both are present.
+- Unify profile, feed and comment menus with keyboard navigation and consistent focus handling.
+- Keep dropdowns open during pointer focus changes so option clicks apply reliably.
+- Share media viewer controls; fix comment media sizing and add wheel zoom, navigation and playback progress.
+- Synchronize comment player sound, restore attachment focus and clarify inactive feed controls.
+- Use consistent post links: click for a background tab, Ctrl/Cmd-click or middle-click to switch to it.
+
 ### 1.25.1 — 2026-12-01
 - Keep comment query flags separate from post-reading flags to prevent first-open HTTP 422 errors.
 - Include redacted comment request, pagination and failure events in Help diagnostics.
